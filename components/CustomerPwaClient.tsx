@@ -1036,49 +1036,119 @@ export function CustomerPwaClient() {
 
         {/* Scrollable Content */}
         <div className="flex-1 space-y-3.5 px-4 py-3.5">
-          {/* Hero Balance Card with Eye/EyeOff Toggle & ₱ Currency */}
-          <section className="rounded-2xl bg-gradient-to-br from-[#003876] to-[#0B5ED7] p-4 text-white shadow-md">
-            <div className="flex items-center justify-between text-xs text-blue-100">
-              <div className="flex items-center gap-1.5">
-                <span>
-                  {accountTab === "wallet"
-                    ? "Wallet Balance"
-                    : "Micro Savings Balance"}
+          {/* Hero Balance Card styled as the physical 24K card, with Eye/EyeOff Toggle & ₱ Currency */}
+          <section className="relative aspect-[1.586/1] w-full overflow-hidden rounded-[18px] bg-gradient-to-br from-[#06345C] via-[#042442] to-[#02172B] px-5 py-4 text-white shadow-[0_18px_36px_-10px_rgba(2,23,43,0.55)] ring-1 ring-white/10 select-none">
+            {/* Subtle metallic sheen */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_78%_28%,rgba(252,231,134,0.16),transparent_58%)]"
+            />
+            {/* Giant Metallic Gold "24k" Serif Emblem */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-1 top-2 font-serif text-[104px] font-bold leading-[0.86] tracking-[-0.04em] bg-gradient-to-b from-[#FFF1A8] via-[#E5B84B] to-[#AD7A18] bg-clip-text text-transparent drop-shadow-[0_3px_6px_rgba(0,0,0,0.4)]"
+            >
+              24k
+            </span>
+            <div className="relative z-10 flex h-full flex-col justify-between">
+              {/* Brand mark + masked account number */}
+              <div className="flex items-start justify-between">
+                <div className="leading-none">
+                  <p className="font-serif text-[15px] font-bold tracking-[0.06em] text-white">
+                    eLHUI
+                  </p>
+                  <p className="mt-0.5 text-[8px] font-bold tracking-[0.18em] text-[#E53E3E]">
+                    PAWN TO IPON
+                  </p>
+                </div>
+                <span className="rounded-full bg-black/35 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200 backdrop-blur-xs">
+                  •••• 0042
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setHideBalance((prev) => !prev)}
-                  aria-label="Toggle balance visibility"
-                  className="rounded p-0.5 hover:bg-white/10"
-                >
-                  {hideBalance ? (
-                    <EyeOff className="h-3.5 w-3.5" />
-                  ) : (
-                    <Eye className="h-3.5 w-3.5" />
-                  )}
-                </button>
               </div>
-              <span className="font-mono text-[11px] opacity-90">•••• 0042</span>
-            </div>
-
-            <p className="mb-3 mt-2 text-3xl font-bold tracking-tight tabular-nums">
-              {hideBalance
-                ? "₱ ••••••"
-                : formatPesoExact(
-                    accountTab === "wallet" ? walletBalance : savingsBalance
-                  )}
-            </p>
-
-            <div className="flex items-center justify-between border-t border-white/15 pt-2.5 text-xs">
-              <span className="text-blue-100">VISA • View Virtual Card ›</span>
-              <span className="font-semibold text-amber-300 tabular-nums">
-                {hideBalance
-                  ? "Savings: ₱••••"
-                  : `Savings: ${formatPesoExact(savingsBalance)}`}
-              </span>
+              {/* Silver EMV Chip */}
+              <svg
+                width="36"
+                height="27"
+                viewBox="0 0 42 32"
+                fill="none"
+                aria-hidden="true"
+                className="drop-shadow-xs"
+              >
+                <defs>
+                  <linearGradient id="walletEmvSilver" x1="0" y1="0" x2="42" y2="32">
+                    <stop offset="0%" stopColor="#F1F5F9" />
+                    <stop offset="50%" stopColor="#CBD5E1" />
+                    <stop offset="100%" stopColor="#94A3B8" />
+                  </linearGradient>
+                </defs>
+                <rect
+                  x="0.5"
+                  y="0.5"
+                  width="41"
+                  height="31"
+                  rx="6"
+                  fill="url(#walletEmvSilver)"
+                  stroke="#64748B"
+                  strokeWidth="1"
+                />
+                <path
+                  d="M14 1v30M28 1v30M1 11h13M28 11h13M1 21h13M28 21h13M14 16h14"
+                  stroke="#64748B"
+                  strokeWidth="1"
+                />
+              </svg>
+              {/* Balance */}
+              <div>
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-300">
+                  <span>
+                    {accountTab === "wallet"
+                      ? "Wallet Balance"
+                      : "Micro Savings Balance"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setHideBalance((prev) => !prev)}
+                    aria-label="Toggle balance visibility"
+                    className="rounded p-0.5 hover:bg-white/10"
+                  >
+                    {hideBalance ? (
+                      <EyeOff className="h-3.5 w-3.5" />
+                    ) : (
+                      <Eye className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-[28px] font-bold leading-tight tracking-tight tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                    {hideBalance
+                      ? "₱ ••••••"
+                      : formatPesoExact(
+                          accountTab === "wallet" ? walletBalance : savingsBalance
+                        )}
+                  </p>
+                  <span className="shrink-0 text-[11px] font-semibold text-[#F3C969] tabular-nums">
+                    {hideBalance
+                      ? "Savings: ₱••••"
+                      : `Savings: ${formatPesoExact(savingsBalance)}`}
+                  </span>
+                </div>
+              </div>
+              {/* Footer: virtual card link + 24K NFC badge */}
+              <div className="flex items-center justify-between">
+                <span className="truncate pr-2 text-[10px] font-medium uppercase tracking-wider text-slate-300">
+                  VISA • View Virtual Card ›
+                </span>
+                <div className="flex h-[24px] shrink-0 items-center overflow-hidden rounded-[5px] border border-white/70 bg-white/10 text-[9px] font-extrabold italic tracking-tight text-white shadow-xs">
+                  <span className="flex h-full items-center bg-[#D92D20] px-1.5">
+                    24K
+                  </span>
+                  <span className="flex h-full items-center bg-[#0B63B2] px-1.5">
+                    NFC
+                  </span>
+                </div>
+              </div>
             </div>
           </section>
-
           {/* Quick Actions 2x3 Card */}
           <section className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
             <div className="grid grid-cols-3 gap-2.5">
