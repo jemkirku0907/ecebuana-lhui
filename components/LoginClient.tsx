@@ -8,7 +8,6 @@ import { usePreferences } from "@/lib/preferences";
 import { AUTH_COPY } from "@/lib/authCopy";
 import {
   MPIN_LENGTH,
-  clearStoredAuth,
   createMpin,
   formatMobile,
   isSessionUnlocked,
@@ -16,40 +15,38 @@ import {
   normalizePhMobile,
   readStoredAuth,
   safeNextPath,
+  saveAccountProfile,
   unlockSession,
   verifyMpin,
 } from "@/lib/auth";
 import { usePinAttempts } from "@/components/AppLockGate";
 import { LhuiLogoMark } from "@/components/LhuiLogoMark";
 import { MpinPad } from "@/components/MpinPad";
+import { SmsOtpStep, type SmsOtpPurpose } from "@/components/SmsOtpStep";
 
-type LoginStep = "mobile" | "create" | "confirm" | "enter";
-
-const ACCOUNT_STORAGE_KEY = "lhui.account.v1";
-
-function saveMobileToProfile(mobile: string) {
-  try {
-    const raw = localStorage.getItem(ACCOUNT_STORAGE_KEY);
-    const profile = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-    localStorage.setItem(
-      ACCOUNT_STORAGE_KEY,
-      JSON.stringify({ ...profile, mobile: formatMobile(mobile) })
-    );
-  } catch {
-    // Ignore
-  }
-}
+type LoginStep = "mobile" | "otp" | "create" | "confirm" | "enter";
 
 export function LoginClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextPath = safeNextPath(searchParams.get("next"));
+  const nextParam = searchParams.get("next");
+  const modeParam = searchParams.get("mode");
+  const nextPath = safeNextPath(nextParam);
+  const signupHref = nextParam
+    ? `/signup?next=${encodeURIComponent(nextPath)}`
+    : "/signup";
+
   const { lang } = usePreferences();
   const c = AUTH_COPY[lang];
 
   const [step, setStep] = useState<LoginStep>("mobile");
-  const [mobileInput, setMobileInput] = useState("0917 555 0142");
+  const [otpPurpose, setOtpPurpose] = useState<SmsOtpPurpose>("login");
+  const [mobileInput, setMobileInput] = useState("");
   const [mobile, setMobile] = useState<string | null>(null);
+  const [storedName, setStoredName] = useState<string | null>(null);
+  const [smsVerifiedAt, setSmsVerifiedAt] = useState<string | undefined>(
+    undefined
+  );
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pin, setPin] = useState("");
@@ -58,31 +55,40 @@ export function LoginClient() {
   const busy = useRef(false);
   const attempts = usePinAttempts();
 
-  // Already logged in on this device: go straight to the MPIN step.
+  // Returning user on this device: go straight to MPIN (or SMS reset if mode=reset).
   useEffect(() => {
-    if (isSessionUnlocked() && readStoredAuth()) {
+    const stored = readStoredAuth();
+    if (isSessionUnlocked() && stored && modeParam !== "reset") {
       router.replace(nextPath);
       return;
     }
-    const stored = readStoredAuth();
     if (stored) {
       setMobile(stored.mobile);
       setMobileInput(formatMobile(stored.mobile));
+      setStoredName(stored.fullName ?? null);
       setAgreed(true);
-      setStep("enter");
+      if (modeParam === "reset") {
+        setOtpPurpose("reset");
+        setStep("otp");
+      } else {
+        setStep("enter");
+      }
     }
-  }, [nextPath, router]);
+  }, [modeParam, nextPath, router]);
 
-  const finish = (m: string) => {
+  const finish = (m: string, verifiedAt?: string) => {
     unlockSession();
-    saveMobileToProfile(m);
+    saveAccountProfile({
+      mobile: formatMobile(m),
+      ...(verifiedAt ? { smsVerifiedAt: verifiedAt } : {}),
+    });
     router.replace(nextPath);
   };
 
   const shake = (message: string) => {
     setError(message);
     setShaking(true);
-    setTimeout(() => {
+    window.setTimeout(() => {
       setShaking(false);
       setPin("");
     }, 440);
@@ -103,7 +109,24 @@ export function LoginClient() {
     setMobile(normalized);
     setPin("");
     const stored = readStoredAuth();
-    setStep(stored && stored.mobile === normalized ? "enter" : "create");
+    if (stored && stored.mobile === normalized) {
+      // Returning user on this device unlocks quickly with MPIN
+      setStoredName(stored.fullName ?? null);
+      setStep("enter");
+    } else {
+      // New or unknown mobile number requires SMS OTP verification first
+      setStoredName(null);
+      setOtpPurpose("login");
+      setStep("otp");
+    }
+  };
+
+  const handleOtpVerified = (verifiedAt: string) => {
+    setSmsVerifiedAt(verifiedAt);
+    setPin("");
+    setFirstPin("");
+    setError(null);
+    setStep("create");
   };
 
   const handlePinChange = async (next: string) => {
@@ -123,9 +146,11 @@ export function LoginClient() {
           shake(c.mismatch);
           return;
         }
-        await createMpin(mobile, next);
+        await createMpin(mobile, next, {
+          smsVerifiedAt: smsVerifiedAt ?? new Date().toISOString(),
+        });
         attempts.reset();
-        finish(mobile);
+        finish(mobile, smsVerifiedAt ?? new Date().toISOString());
       } else if (step === "enter") {
         if (attempts.coolingDown) return;
         if (await verifyMpin(next)) {
@@ -141,14 +166,31 @@ export function LoginClient() {
     }
   };
 
-  const pinTitle =
-    step === "create" ? c.createTitle : step === "confirm" ? c.confirmTitle : c.enterTitle;
-  const pinSubtitle =
-    step === "create"
-      ? c.createSubtitle
-      : step === "confirm"
-        ? c.confirmSubtitle
-        : c.enterSubtitle;
+  const headingTitle =
+    step === "mobile"
+      ? c.loginTitle
+      : step === "otp"
+        ? otpPurpose === "reset"
+          ? c.otpResetTitle
+          : c.otpTitle
+        : step === "create"
+          ? c.createTitle
+          : step === "confirm"
+            ? c.confirmTitle
+            : c.enterTitle;
+
+  const headingSubtitle =
+    step === "mobile"
+      ? c.loginSubtitle
+      : step === "otp"
+        ? c.otpSubtitle
+        : step === "create"
+          ? c.createSubtitle
+          : step === "confirm"
+            ? c.confirmSubtitle
+            : storedName
+              ? `${c.welcomeBack}, ${storedName}`
+              : c.enterSubtitle;
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[390px] flex-col bg-gradient-to-b from-[#eaf1f9] to-[#f8fafc] px-6 pb-8 pt-5">
@@ -167,6 +209,7 @@ export function LoginClient() {
             onClick={() => {
               setStep("mobile");
               setPin("");
+              setFirstPin("");
               setError(null);
             }}
             className="inline-flex items-center gap-0.5 text-[13px] font-medium text-[#0b3d75]"
@@ -177,13 +220,31 @@ export function LoginClient() {
         )}
       </header>
 
+      {/* Mode switcher on mobile step */}
+      {step === "mobile" && (
+        <div className="mt-3 grid grid-cols-2 rounded-[12px] border border-[#d9e3ed] bg-white/80 p-1 text-[13px] font-semibold">
+          <span
+            aria-current="page"
+            className="flex h-9 items-center justify-center rounded-[9px] bg-[#0b3d75] text-white shadow-xs"
+          >
+            {c.loginTab}
+          </span>
+          <Link
+            href={signupHref}
+            className="flex h-9 items-center justify-center rounded-[9px] text-[#63738c] transition hover:text-[#0b3d75]"
+          >
+            {c.signupTab}
+          </Link>
+        </div>
+      )}
+
       <div className="mt-6 flex flex-col items-center text-center">
         <LhuiLogoMark size={56} />
         <h1 className="mt-4 text-[24px] font-bold leading-tight tracking-tight text-[#0f1729]">
-          {step === "mobile" ? c.loginTitle : pinTitle}
+          {headingTitle}
         </h1>
         <p className="mt-1 text-[13px] leading-[19px] text-[#63738c]">
-          {step === "mobile" ? c.loginSubtitle : pinSubtitle}
+          {headingSubtitle}
         </p>
         {step !== "mobile" && mobile && (
           <p className="mt-1 text-[12px] font-semibold text-[#0b3d75] tabular-nums">
@@ -192,11 +253,28 @@ export function LoginClient() {
         )}
       </div>
 
-      {step === "mobile" ? (
-        <form onSubmit={handleMobileSubmit} className="mt-8 flex flex-1 flex-col">
-          <label htmlFor="login-mobile" className="text-[12px] font-semibold text-[#63738c]">
-            {c.mobileLabel}
-          </label>
+      {step === "mobile" && (
+        <form onSubmit={handleMobileSubmit} className="mt-7 flex flex-1 flex-col">
+          <div className="flex items-center justify-between">
+            <label
+              htmlFor="login-mobile"
+              className="text-[12px] font-semibold text-[#63738c]"
+            >
+              {c.mobileLabel}
+            </label>
+            {!mobileInput && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileInput("0917 555 0142");
+                  setError(null);
+                }}
+                className="text-[11.5px] font-semibold text-[#0b3d75] hover:underline"
+              >
+                {c.useDemoNumber}
+              </button>
+            )}
+          </div>
           <input
             id="login-mobile"
             type="tel"
@@ -224,11 +302,17 @@ export function LoginClient() {
             />
             <span>
               {c.agreePrefix}{" "}
-              <Link href="/terms" className="font-semibold text-[#0b3d75] underline underline-offset-2">
+              <Link
+                href="/terms"
+                className="font-semibold text-[#0b3d75] underline underline-offset-2"
+              >
                 {c.terms}
               </Link>{" "}
               {c.agreeAnd}{" "}
-              <Link href="/privacy" className="font-semibold text-[#0b3d75] underline underline-offset-2">
+              <Link
+                href="/privacy"
+                className="font-semibold text-[#0b3d75] underline underline-offset-2"
+              >
                 {c.privacy}
               </Link>
               .
@@ -249,10 +333,33 @@ export function LoginClient() {
               <span>{c.continue}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
-            <p className="mt-3 text-center text-[11px] text-[#8c9eb2]">{c.demoNote}</p>
+            <p className="mt-3.5 text-center text-[12.5px] text-[#63738c]">
+              {c.noAccountPrompt}{" "}
+              <Link
+                href={signupHref}
+                className="font-semibold text-[#0b3d75] hover:underline"
+              >
+                {c.createAccountLink}
+              </Link>
+            </p>
+            <p className="mt-2 text-center text-[11px] text-[#8c9eb2]">
+              {c.demoNote}
+            </p>
           </div>
         </form>
-      ) : (
+      )}
+
+      {step === "otp" && mobile && (
+        <SmsOtpStep
+          key={`${otpPurpose}:${mobile}`}
+          mobile={mobile}
+          purpose={otpPurpose}
+          lang={lang}
+          onVerified={handleOtpVerified}
+        />
+      )}
+
+      {(step === "create" || step === "confirm" || step === "enter") && (
         <div className="mt-8 flex flex-col items-center">
           <MpinPad
             value={pin}
@@ -261,7 +368,10 @@ export function LoginClient() {
             disabled={step === "enter" && attempts.coolingDown}
             deleteLabel={c.deleteKey}
           />
-          <p role="alert" className="mt-4 min-h-[18px] text-center text-[13px] font-medium text-[#D70015]">
+          <p
+            role="alert"
+            className="mt-4 min-h-[18px] text-center text-[13px] font-medium text-[#D70015]"
+          >
             {step === "enter" && attempts.coolingDown
               ? c.cooldown.replace("{sec}", String(attempts.secondsLeft))
               : error}
@@ -270,11 +380,12 @@ export function LoginClient() {
             <button
               type="button"
               onClick={() => {
-                clearStoredAuth();
                 attempts.reset();
                 setPin("");
+                setFirstPin("");
                 setError(null);
-                setStep("create");
+                setOtpPurpose("reset");
+                setStep("otp");
               }}
               className="mt-2 text-[13px] font-semibold text-[#0b3d75] hover:underline"
             >

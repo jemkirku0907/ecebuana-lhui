@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 export const TURNSTILE_COOKIE_NAME = "lhui_ts_verified";
 export const STAFF_COOKIE_NAME = "lhui_staff_session";
+export const SMS_VERIFIED_COOKIE_NAME = "lhui_sms_verified";
 const COOKIE_TTL_SECONDS = 15 * 60; // 15 minutes
 
 // Cloudflare published always-passes test secret for local dev/demo siteverify ONLY
@@ -35,18 +36,31 @@ export function isTurnstileBypassed(): boolean {
   return process.env.TURNSTILE_BYPASS === "true";
 }
 
-export function signSessionToken(scope: "turnstile" | "staff"): string {
+export type SessionScope = "turnstile" | "staff" | "sms";
+
+export function signHmacHex(data: string): string {
+  return createHmac("sha256", getSigningSecret()).update(data).digest("hex");
+}
+
+export function verifyHmacHex(data: string, sig: string): boolean {
+  if (!sig) return false;
+  const expectedSig = signHmacHex(data);
+  const a = Buffer.from(sig, "utf8");
+  const b = Buffer.from(expectedSig, "utf8");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+export function signSessionToken(scope: SessionScope): string {
   const exp = Math.floor(Date.now() / 1000) + COOKIE_TTL_SECONDS;
   const payload = `${scope}.${exp}`;
-  const sig = createHmac("sha256", getSigningSecret())
-    .update(payload)
-    .digest("hex");
+  const sig = signHmacHex(payload);
   return `${payload}.${sig}`;
 }
 
 export function verifySessionToken(
   token: string | undefined,
-  expectedScope: "turnstile" | "staff"
+  expectedScope: SessionScope
 ): boolean {
   if (!token) return false;
   const parts = token.split(".");
@@ -59,14 +73,7 @@ export function verifySessionToken(
     return false;
   }
 
-  const expectedSig = createHmac("sha256", getSigningSecret())
-    .update(`${scope}.${expStr}`)
-    .digest("hex");
-
-  const a = Buffer.from(sig, "utf8");
-  const b = Buffer.from(expectedSig, "utf8");
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
+  return verifyHmacHex(`${scope}.${expStr}`, sig);
 }
 
 function parseCookieHeader(header: string | null): Record<string, string> {

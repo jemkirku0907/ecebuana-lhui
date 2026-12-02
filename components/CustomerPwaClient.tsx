@@ -65,6 +65,12 @@ import { apiUrl } from "@/lib/basePath";
 import { speakWithElevenLabsOrFallback } from "@/lib/tts";
 import { usePreferences } from "@/lib/preferences";
 import { getBranchById } from "@/lib/branches";
+import {
+  DEFAULT_ACCOUNT_PROFILE,
+  extractCardRouteId,
+  readAccountProfile,
+  type AccountProfile,
+} from "@/lib/auth";
 import { LhuiLogoMark } from "@/components/LhuiLogoMark";
 import { TurnstileGate } from "@/components/TurnstileGate";
 import { triggerDemoQueueAlert } from "@/components/QueueCallNotifier";
@@ -132,6 +138,21 @@ export function CustomerPwaClient() {
     };
     window.addEventListener("lhui:open-view", onOpenView);
     return () => window.removeEventListener("lhui:open-view", onOpenView);
+  }, []);
+
+  const [accountProfile, setAccountProfile] = useState<AccountProfile>(
+    DEFAULT_ACCOUNT_PROFILE
+  );
+
+  useEffect(() => {
+    const syncProfile = () => setAccountProfile(readAccountProfile());
+    syncProfile();
+    window.addEventListener("lhui:account-updated", syncProfile);
+    window.addEventListener("lhui:reset", syncProfile);
+    return () => {
+      window.removeEventListener("lhui:account-updated", syncProfile);
+      window.removeEventListener("lhui:reset", syncProfile);
+    };
   }, []);
 
   const {
@@ -1556,7 +1577,7 @@ export function CustomerPwaClient() {
           </section>
 
           <div className="flex items-center justify-between px-1 text-[11px] text-slate-400">
-            <span>Marites Santos • Demo</span>
+            <span>{accountProfile.fullName} • Demo</span>
             <button
               type="button"
               onClick={handleResetDemo}
@@ -1591,7 +1612,7 @@ export function CustomerPwaClient() {
               <span className="text-[11px]">Lhui Pawn</span>
             </button>
             <Link
-              href={`/card/${ticket.cardId}?p=${points24k}&q=${ticket.queueNumber}`}
+              href={`/card/${extractCardRouteId(accountProfile.cardNumber)}?p=${points24k}&q=${ticket.queueNumber}`}
               className="flex flex-col items-center justify-center rounded-xl py-1 text-slate-400 hover:text-slate-600"
             >
               <Award className="mb-0.5 h-5 w-5" />
@@ -1784,7 +1805,7 @@ export function CustomerPwaClient() {
               <span className="text-[11px]">Lhui Pawn</span>
             </button>
             <Link
-              href={`/card/${ticket.cardId}?p=${points24k}&q=${ticket.queueNumber}`}
+              href={`/card/${extractCardRouteId(accountProfile.cardNumber)}?p=${points24k}&q=${ticket.queueNumber}`}
               className="flex flex-col items-center justify-center rounded-xl py-1 text-slate-400 hover:text-slate-600"
             >
               <Award className="mb-0.5 h-5 w-5" />

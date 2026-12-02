@@ -24,21 +24,20 @@ import { usePreferences, type NotificationChannel } from "@/lib/preferences";
 import type { SupportedLocale } from "@/lib/demoData";
 import { getBranchById } from "@/lib/branches";
 import { apiUrl } from "@/lib/basePath";
-import { logOut } from "@/lib/auth";
-
-const ACCOUNT_STORAGE_KEY = "lhui.account.v1";
-
-interface AccountProfile {
-  fullName: string;
-  mobile: string;
-  email: string;
-}
-
-const DEFAULT_ACCOUNT: AccountProfile = {
-  fullName: "Marites Santos",
-  mobile: "0917 555 0142",
-  email: "marites.santos@demo.elhui.ph",
-};
+import {
+  DEFAULT_ACCOUNT_PROFILE,
+  DEFAULT_DEMO_CARD_ID,
+  extractCardRouteId,
+  formatMobile,
+  isValidBirthdate,
+  isValidEmail,
+  logOut,
+  normalize24kCardNumber,
+  normalizePhMobile,
+  readAccountProfile,
+  saveAccountProfile,
+  type AccountProfile,
+} from "@/lib/auth";
 
 export function SettingsClient() {
   const router = useRouter();
@@ -68,7 +67,8 @@ export function SettingsClient() {
     resetAllLocalDemoData,
   } = usePreferences();
 
-  const [account, setAccount] = useState<AccountProfile>(DEFAULT_ACCOUNT);
+  const [account, setAccount] = useState<AccountProfile>(DEFAULT_ACCOUNT_PROFILE);
+  const [accountError, setAccountError] = useState<string | null>(null);
   const [accountSaved, setAccountSaved] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetDone, setResetDone] = useState(false);
@@ -76,35 +76,69 @@ export function SettingsClient() {
   const selectedBranch = getBranchById(selectedBranchId);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(ACCOUNT_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<AccountProfile>;
-        setAccount({
-          fullName: parsed.fullName || DEFAULT_ACCOUNT.fullName,
-          mobile: parsed.mobile || DEFAULT_ACCOUNT.mobile,
-          email: parsed.email || DEFAULT_ACCOUNT.email,
-        });
-      }
-    } catch {
-      // Ignore
-    }
+    setAccount(readAccountProfile());
   }, []);
 
   const handleSaveAccount = (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(account));
-    } catch {
-      // Ignore
+    setAccountError(null);
+
+    const trimmedName = account.fullName.trim();
+    if (trimmedName.length < 2) {
+      setAccountError("Enter your full name (at least 2 characters).");
+      return;
     }
+
+    const normalizedMobile = normalizePhMobile(account.mobile);
+    if (!normalizedMobile) {
+      setAccountError("Enter a valid PH mobile number (09XX XXX XXXX).");
+      return;
+    }
+
+    const trimmedEmail = account.email.trim();
+    if (trimmedEmail && !isValidEmail(trimmedEmail)) {
+      setAccountError("Enter a valid email address.");
+      return;
+    }
+
+    if (account.birthdate.trim() && !isValidBirthdate(account.birthdate)) {
+      setAccountError("Enter a valid birthdate (must be 18 or older).");
+      return;
+    }
+
+    let finalCard = DEFAULT_DEMO_CARD_ID;
+    let cardAutoAssigned = true;
+    if (account.cardNumber.trim()) {
+      const normalizedCard = normalize24kCardNumber(account.cardNumber);
+      if (!normalizedCard) {
+        setAccountError(
+          "Enter a valid 24K card ID (e.g. 24K-8841) or 8-16 digit card number."
+        );
+        return;
+      }
+      finalCard = normalizedCard;
+      cardAutoAssigned = false;
+    }
+
+    const updated = saveAccountProfile({
+      fullName: trimmedName,
+      mobile: formatMobile(normalizedMobile),
+      email: trimmedEmail,
+      cardNumber: finalCard,
+      cardAutoAssigned,
+      birthdate: account.birthdate.trim(),
+      address: account.address.trim(),
+      preferredBranchId: selectedBranchId,
+    });
+    setAccount(updated);
     setAccountSaved(true);
     setTimeout(() => setAccountSaved(false), 2500);
   };
 
   const handleConfirmReset = async () => {
     resetAllLocalDemoData();
-    setAccount(DEFAULT_ACCOUNT);
+    setAccount(DEFAULT_ACCOUNT_PROFILE);
+    setAccountError(null);
     setConfirmReset(false);
     setResetDone(true);
     try {
@@ -164,14 +198,22 @@ export function SettingsClient() {
 
         {/* Account Settings */}
         <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
               <User className="h-4 w-4 text-[#0B5ED7]" />
               <span>Account Settings</span>
             </div>
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-              Demo Profile
-            </span>
+            <div className="flex items-center gap-1.5">
+              {account.smsVerifiedAt && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                  <ShieldCheck className="h-3 w-3" />
+                  <span>SMS Verified</span>
+                </span>
+              )}
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                Demo Profile
+              </span>
+            </div>
           </div>
 
           <form onSubmit={handleSaveAccount} className="mt-3 space-y-2.5">
@@ -183,9 +225,10 @@ export function SettingsClient() {
                 type="text"
                 required
                 value={account.fullName}
-                onChange={(e) =>
-                  setAccount((prev) => ({ ...prev, fullName: e.target.value }))
-                }
+                onChange={(e) => {
+                  setAccount((prev) => ({ ...prev, fullName: e.target.value }));
+                  setAccountError(null);
+                }}
                 className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900"
               />
             </div>
@@ -199,36 +242,98 @@ export function SettingsClient() {
                   type="tel"
                   required
                   value={account.mobile}
-                  onChange={(e) =>
-                    setAccount((prev) => ({ ...prev, mobile: e.target.value }))
-                  }
+                  onChange={(e) => {
+                    setAccount((prev) => ({ ...prev, mobile: e.target.value }));
+                    setAccountError(null);
+                  }}
                   className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 tabular-nums"
                 />
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-slate-500">
-                  Email (Optional)
+                  Email Address
                 </label>
                 <input
                   type="email"
                   value={account.email}
-                  onChange={(e) =>
-                    setAccount((prev) => ({ ...prev, email: e.target.value }))
-                  }
+                  onChange={(e) => {
+                    setAccount((prev) => ({ ...prev, email: e.target.value }));
+                    setAccountError(null);
+                  }}
                   className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900"
                 />
               </div>
             </div>
 
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500">
+                  24K Card Number
+                </label>
+                <input
+                  type="text"
+                  maxLength={24}
+                  value={account.cardNumber}
+                  onChange={(e) => {
+                    setAccount((prev) => ({
+                      ...prev,
+                      cardNumber: e.target.value,
+                    }));
+                    setAccountError(null);
+                  }}
+                  placeholder="24K-8841"
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono text-xs text-slate-900 tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500">
+                  Date of Birth
+                </label>
+                <input
+                  type="date"
+                  value={account.birthdate}
+                  onChange={(e) => {
+                    setAccount((prev) => ({
+                      ...prev,
+                      birthdate: e.target.value,
+                    }));
+                    setAccountError(null);
+                  }}
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-semibold text-slate-500">
+                Home Address
+              </label>
+              <input
+                type="text"
+                maxLength={140}
+                value={account.address}
+                onChange={(e) =>
+                  setAccount((prev) => ({ ...prev, address: e.target.value }))
+                }
+                placeholder="Barangay, City"
+                className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900"
+              />
+            </div>
+
             <div className="space-y-2 border-t border-slate-100 pt-2.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-slate-600">
-                  <CreditCard className="h-3.5 w-3.5 text-[#0B5ED7]" />
-                  <span>24K Card: <strong className="text-slate-900">24K-8841</strong></span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex min-w-0 items-center gap-1.5 text-slate-600">
+                  <CreditCard className="h-3.5 w-3.5 shrink-0 text-[#0B5ED7]" />
+                  <span className="truncate">
+                    24K Card:{" "}
+                    <strong className="font-mono text-slate-900">
+                      {account.cardNumber || DEFAULT_DEMO_CARD_ID}
+                    </strong>
+                  </span>
                 </span>
                 <Link
-                  href="/card/24K-8841"
-                  className="font-semibold text-[#0B5ED7] hover:underline"
+                  href={`/card/${extractCardRouteId(account.cardNumber)}`}
+                  className="shrink-0 font-semibold text-[#0B5ED7] hover:underline"
                 >
                   Open Card
                 </Link>
@@ -246,6 +351,12 @@ export function SettingsClient() {
                 </Link>
               </div>
             </div>
+
+            {accountError && (
+              <p role="alert" className="text-xs font-semibold text-[#D70015]">
+                {accountError}
+              </p>
+            )}
 
             <div className="grid grid-cols-2 gap-2">
               <button

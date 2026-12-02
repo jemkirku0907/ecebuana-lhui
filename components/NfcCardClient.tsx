@@ -11,6 +11,7 @@ import {
 } from "@/lib/demoData";
 import { calculatePointsDiscount, formatPesoExact } from "@/lib/cost";
 import { apiUrl } from "@/lib/basePath";
+import { readAccountProfile } from "@/lib/auth";
 
 interface NfcCardClientProps {
   cardId: string;
@@ -165,6 +166,16 @@ export function NfcCardClient({ cardId }: NfcCardClientProps) {
   const [isOffline, setIsOffline] = useState(false);
   const [offlineCacheVerified, setOfflineCacheVerified] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [profileName, setProfileName] = useState<string | null>(null);
+  const [profileCardNumber, setProfileCardNumber] = useState<string | null>(
+    null
+  );
+
+  useEffect(() => {
+    const profile = readAccountProfile();
+    if (profile.fullName) setProfileName(profile.fullName);
+    if (profile.cardNumber) setProfileCardNumber(profile.cardNumber);
+  }, []);
 
   const storageKey = `${STORAGE_PREFIX}${cardId}`;
 
@@ -344,7 +355,7 @@ export function NfcCardClient({ cardId }: NfcCardClientProps) {
         {/* Physical 24K NFC Card (Locked) */}
         <div className="mt-4 w-full">
           <Physical24kCard
-            cardNumber={`629115 •••••••• ${card.cardId.slice(-4)}`}
+            cardNumber={`629115 •••••••• ${(profileCardNumber?.replace(/\D/g, "").slice(-4) || card.cardId.slice(-4))}`}
             holderName="Ilagay ang PIN para makita ang points"
             locked={true}
           />
@@ -472,8 +483,12 @@ export function NfcCardClient({ cardId }: NfcCardClientProps) {
 
         {/* Physical 24K NFC Card (Unlocked) */}
         <Physical24kCard
-          cardNumber={`629115 062020015${card.cardId.slice(-4)}`}
-          holderName={`${card.holderName} (Demo)`}
+          cardNumber={
+            profileCardNumber && !profileCardNumber.startsWith("24K-")
+              ? profileCardNumber
+              : `629115 062020015${(profileCardNumber?.replace(/\D/g, "").slice(-4) || card.cardId.slice(-4))}`
+          }
+          holderName={`${profileName || card.holderName} (Demo)`}
           locked={false}
         />
 
