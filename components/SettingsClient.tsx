@@ -91,7 +91,7 @@ export function SettingsClient() {
           </Link>
           <h1 className="text-base font-bold text-slate-900">{title}</h1>
           <Link
-            href="/"
+            href="/app"
             className="inline-flex min-h-[44px] items-center text-xs font-semibold text-slate-500 hover:text-slate-900"
           >
             Home

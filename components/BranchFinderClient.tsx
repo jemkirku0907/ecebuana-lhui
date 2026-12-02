@@ -135,7 +135,7 @@ export function BranchFinderClient() {
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white px-4 py-3.5">
         <div className="flex items-center justify-between">
           <Link
-            href="/"
+            href="/app"
             className="inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-[#0B5ED7]"
           >
             <ChevronLeft className="h-4 w-4" />

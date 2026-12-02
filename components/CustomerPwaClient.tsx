@@ -686,12 +686,16 @@ export function CustomerPwaClient() {
         {/* Top White Header (Sticky) */}
         <header className="sticky top-0 z-20 shrink-0 border-b border-slate-100 bg-white px-5 pb-3 pt-4">
           <div className="flex items-center justify-between">
-            <Link href="/" className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setView("home")}
+              className="flex items-center gap-2.5"
+            >
               <LhuiLogoMark size={32} />
               <span className="text-lg font-bold tracking-tight text-[#003876]">
                 Lhui
               </span>
-            </Link>
+            </button>
 
             <div className="flex items-center gap-2">
               <button
