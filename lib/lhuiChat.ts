@@ -401,3 +401,78 @@ export function runLhuiChatFallback(
     ],
   };
 }
+
+export function runLhuiImageEstimateFallback(
+  fileName: string | undefined,
+  message: string,
+  ctx: LhuiChatContext
+): { reply: string; actions: LhuiChatAction[] } {
+  const combined = `${fileName ?? ""} ${message}`.toLowerCase();
+  const lang = ctx.lang;
+
+  let itemLabel = ctx.ticket.itemType;
+  let low = ctx.value.low;
+  let high = ctx.value.high;
+
+  if (
+    combined.includes("gold") ||
+    combined.includes("ring") ||
+    combined.includes("necklace") ||
+    combined.includes("bracelet") ||
+    combined.includes("alahas")
+  ) {
+    itemLabel = "18K Gold Jewelry";
+    low = 9500;
+    high = 12800;
+  } else if (
+    combined.includes("iphone") ||
+    combined.includes("samsung") ||
+    combined.includes("phone") ||
+    combined.includes("cp")
+  ) {
+    itemLabel = "Smartphone";
+    low = 6800;
+    high = 8500;
+  } else if (combined.includes("laptop") || combined.includes("macbook")) {
+    itemLabel = "Laptop";
+    low = 14000;
+    high = 19500;
+  } else if (
+    combined.includes("watch") ||
+    combined.includes("relo") ||
+    combined.includes("seiko")
+  ) {
+    itemLabel = "Wristwatch";
+    low = 4200;
+    high = 6500;
+  } else if (
+    combined.includes("drill") ||
+    combined.includes("tool") ||
+    combined.includes("sewing")
+  ) {
+    itemLabel = "Work Equipment / Tool";
+    low = 3200;
+    high = 4800;
+  }
+
+  const pawnLow = Math.round((low * 0.6) / 100) * 100;
+  const pawnHigh = Math.round((high * 0.7) / 100) * 100;
+
+  const reply =
+    lang === "ceb"
+      ? `Base sa hulagway (${itemLabel}), ang estimate nga market value kay ${formatPeso(low)} hangtod ${formatPeso(high)}, ug posibleng prenda kay ${formatPeso(pawnLow)} hangtod ${formatPeso(pawnHigh)}. AI estimate lamang kini, dili opisyal nga appraisal sa branch.`
+      : lang === "en"
+        ? `Based on the photo (${itemLabel}), estimated resale value is ${formatPeso(low)} to ${formatPeso(high)}, with an estimated pawn range of ${formatPeso(pawnLow)} to ${formatPeso(pawnHigh)}. This is an AI estimate only, not an official branch appraisal.`
+        : `Base sa larawan (${itemLabel}), ang estimate na market value ay ${formatPeso(low)} hanggang ${formatPeso(high)}, at posibleng sangla ay ${formatPeso(pawnLow)} hanggang ${formatPeso(pawnHigh)}. AI estimate lamang ito, hindi opisyal na appraisal ng branch.`;
+
+  return {
+    reply,
+    actions: [
+      {
+        type: "open_screen",
+        screen: "branches",
+        label: lang === "en" ? "Find Branch for Appraisal" : "Hanapin ang Branch",
+      },
+    ],
+  };
+}

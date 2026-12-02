@@ -11,6 +11,7 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
+  ImagePlus,
   MessageCircle,
   Send,
   Volume2,
@@ -29,6 +30,7 @@ import { getBranchById, isOpenNow } from "@/lib/branches";
 import {
   getQuickReplies,
   runLhuiChatFallback,
+  runLhuiImageEstimateFallback,
   type LhuiChatAction,
   type LhuiChatContext,
   type LhuiScreenId,
@@ -40,10 +42,19 @@ interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
+  imagePreview?: string;
   actions?: LhuiChatAction[];
 }
 
+interface PendingImage {
+  mimeType: "image/jpeg" | "image/png" | "image/webp";
+  base64: string;
+  previewUrl: string;
+  fileName: string;
+}
+
 const MAX_MESSAGES = 20;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 interface LhuiChatPanelProps {
   mode?: "customer" | "staff";
@@ -66,11 +77,14 @@ export function LhuiChatPanel({
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
+  const [pendingImage, setPendingImage] = useState<PendingImage | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [pointsBalance, setPointsBalance] = useState<number>(
     INITIAL_CARD_STATE.points
   );
   const listRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Sync live points from localStorage if updated
   useEffect(() => {
@@ -237,18 +251,57 @@ export function LhuiChatPanel({
     onClose?.();
   };
 
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setUploadError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const allowed = ["image/jpeg", "image/png", "image/webp"] as const;
+    if (!allowed.includes(file.type as (typeof allowed)[number])) {
+      setUploadError("JPEG, PNG, o WebP na larawan lang ang puwedeng i-upload.");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setUploadError("Masyadong malaki ang file (max 5 MB).");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result ?? "");
+      const commaIdx = dataUrl.indexOf(",");
+      if (commaIdx === -1) return;
+      const base64 = dataUrl.slice(commaIdx + 1);
+      setPendingImage({
+        mimeType: file.type as PendingImage["mimeType"],
+        base64,
+        previewUrl: dataUrl,
+        fileName: file.name,
+      });
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
   const sendMessage = useCallback(
     async (rawText: string) => {
-      const trimmed = rawText.trim().slice(0, 500);
-      if (!trimmed || loading) return;
+      const imageToSend = pendingImage;
+      const trimmed = (
+        rawText.trim() ||
+        (imageToSend ? "Paki-estimate ang halaga ng item sa larawan na ito." : "")
+      ).slice(0, 500);
+      if ((!trimmed && !imageToSend) || loading) return;
 
       const userMsg: ChatMessage = {
         id: `u-${Date.now()}`,
         role: "user",
         text: trimmed,
+        imagePreview: imageToSend?.previewUrl,
       };
       setMessages((prev) => [...prev, userMsg].slice(-MAX_MESSAGES));
       setInput("");
+      setPendingImage(null);
+      setUploadError(null);
       setLoading(true);
 
       const controller = new AbortController();
@@ -263,6 +316,15 @@ export function LhuiChatPanel({
             mode,
             message: trimmed,
             lhuiContext,
+            ...(imageToSend
+              ? {
+                  image: {
+                    mimeType: imageToSend.mimeType,
+                    base64: imageToSend.base64,
+                    fileName: imageToSend.fileName,
+                  },
+                }
+              : {}),
           }),
           signal: controller.signal,
         });
@@ -277,9 +339,15 @@ export function LhuiChatPanel({
           actions?: LhuiChatAction[];
         };
 
-        const replyText =
-          json.reply?.trim() ||
-          runLhuiChatFallback(trimmed, lhuiContext, mode).reply;
+        const fallback = imageToSend
+          ? runLhuiImageEstimateFallback(
+              imageToSend.fileName,
+              trimmed,
+              lhuiContext
+            )
+          : runLhuiChatFallback(trimmed, lhuiContext, mode);
+
+        const replyText = json.reply?.trim() || fallback.reply;
         const replyActions = Array.isArray(json.actions) ? json.actions : [];
 
         setMessages((prev) =>
@@ -295,7 +363,13 @@ export function LhuiChatPanel({
         );
       } catch {
         clearTimeout(timer);
-        const fallback = runLhuiChatFallback(trimmed, lhuiContext, mode);
+        const fallback = imageToSend
+          ? runLhuiImageEstimateFallback(
+              imageToSend.fileName,
+              trimmed,
+              lhuiContext
+            )
+          : runLhuiChatFallback(trimmed, lhuiContext, mode);
         setMessages((prev) =>
           [
             ...prev,
@@ -311,7 +385,7 @@ export function LhuiChatPanel({
         setLoading(false);
       }
     },
-    [loading, mode, lhuiContext]
+    [loading, mode, lhuiContext, pendingImage]
   );
 
   return (
@@ -378,6 +452,14 @@ export function LhuiChatPanel({
                   : "bg-slate-100 text-slate-900"
               }`}
             >
+              {msg.imagePreview && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={msg.imagePreview}
+                  alt="Uploaded item"
+                  className="mb-2 max-h-40 w-full rounded-xl object-cover"
+                />
+              )}
               <p>{msg.text}</p>
             </div>
 
@@ -431,7 +513,44 @@ export function LhuiChatPanel({
         ))}
       </div>
 
-      {/* Input Form */}
+      {/* Pending Image Preview / Error */}
+      {(pendingImage || uploadError) && (
+        <div className="shrink-0 border-t border-slate-100 bg-slate-50 px-4 py-2">
+          {uploadError && (
+            <p className="text-xs font-medium text-red-600">{uploadError}</p>
+          )}
+          {pendingImage && (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={pendingImage.previewUrl}
+                  alt={pendingImage.fileName}
+                  className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-slate-200"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-slate-800">
+                    {pendingImage.fileName}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Ready to estimate item value
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingImage(null)}
+                aria-label="Remove photo"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Input Form with Photo Upload */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -440,20 +559,39 @@ export function LhuiChatPanel({
         className="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white px-4 py-3"
       >
         <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={handleFileSelect}
+          className="hidden"
+        />
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={loading}
+          aria-label="Upload item photo"
+          title="Upload item photo for AI estimate"
+          className="inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+        >
+          <ImagePlus className="h-5 w-5" />
+        </button>
+        <input
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           maxLength={500}
           placeholder={
-            mode === "staff"
-              ? "Magtanong para sa teller script..."
-              : "Magtanong kay Lhui..."
+            pendingImage
+              ? "Add note or tap Send to estimate..."
+              : mode === "staff"
+                ? "Magtanong para sa teller script..."
+                : "Magtanong o mag-upload ng item photo..."
           }
           className="min-h-[48px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 outline-none focus:border-[#0B5ED7] focus:bg-white"
         />
         <button
           type="submit"
-          disabled={loading || !input.trim()}
+          disabled={loading || (!input.trim() && !pendingImage)}
           className="inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-xl bg-[#0B5ED7] px-4 text-sm font-semibold text-white hover:bg-[#003876] disabled:bg-slate-300"
         >
           <Send className="h-4 w-4" />

@@ -554,8 +554,8 @@ export function CustomerPwaClient() {
   if (view === "home") {
     return (
       <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col bg-[#F4F6F9]">
-        {/* Top White Header */}
-        <header className="shrink-0 bg-white px-5 pb-3 pt-4 border-b border-slate-100">
+        {/* Top White Header (Sticky) */}
+        <header className="sticky top-0 z-20 shrink-0 border-b border-slate-100 bg-white px-5 pb-3 pt-4">
           <div className="flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2.5">
               <LhuiLogoMark size={32} />
@@ -1002,7 +1002,7 @@ export function CustomerPwaClient() {
   if (view === "send") {
     return (
       <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col bg-[#F4F6F9]">
-        <header className="shrink-0 border-b border-slate-100 bg-white">
+        <header className="sticky top-0 z-20 shrink-0 border-b border-slate-100 bg-white">
           <div className="flex items-center justify-between px-4 pb-1 pt-4 text-xs font-semibold text-[#0B5ED7]">
             <button
               type="button"
@@ -1173,7 +1173,7 @@ export function CustomerPwaClient() {
     const trapMax = Math.max(1, costs.renewalTrapSteps[2]?.cumulativeFees ?? 3345);
     return (
       <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col bg-[#F4F6F9]">
-        <header className="shrink-0 border-b border-slate-100 bg-white">
+        <header className="sticky top-0 z-20 shrink-0 border-b border-slate-100 bg-white">
           <div className="flex items-center justify-between px-4 pb-2 pt-4">
             <button
               type="button"
@@ -1432,7 +1432,7 @@ export function CustomerPwaClient() {
 
     return (
       <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col bg-[#F4F6F9]">
-        <header className="shrink-0 border-b border-slate-100 bg-white">
+        <header className="sticky top-0 z-20 shrink-0 border-b border-slate-100 bg-white">
           <div className="flex items-center justify-between px-4 pb-2.5 pt-4">
             <button
               type="button"
