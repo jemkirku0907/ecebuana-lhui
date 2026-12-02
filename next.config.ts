@@ -10,6 +10,7 @@ const cspHeader = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://maps.gstatic.com",
   "connect-src 'self' https://challenges.cloudflare.com",
+  "media-src 'self' blob:",
   "font-src 'self' data:",
   "object-src 'none'",
   "base-uri 'self'",

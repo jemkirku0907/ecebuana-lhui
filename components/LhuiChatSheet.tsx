@@ -36,6 +36,7 @@ import {
   type LhuiScreenId,
 } from "@/lib/lhuiChat";
 import { apiUrl } from "@/lib/basePath";
+import { speakWithElevenLabsOrFallback } from "@/lib/tts";
 import { LhuiLogoMark } from "@/components/LhuiLogoMark";
 
 interface ChatMessage {
@@ -227,12 +228,7 @@ export function LhuiChatPanel({
   }, [messages, loading]);
 
   const speakText = (text: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang === "en" ? "en-PH" : "fil-PH";
-    u.rate = 0.96;
-    window.speechSynthesis.speak(u);
+    void speakWithElevenLabsOrFallback(text, lang);
   };
 
   const handleAction = (action: LhuiChatAction) => {

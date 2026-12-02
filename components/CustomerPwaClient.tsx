@@ -62,6 +62,7 @@ import {
 import { evaluateDebtTrapRisk } from "@/lib/risk";
 import { getDictionary, interpolate } from "@/lib/i18n";
 import { apiUrl } from "@/lib/basePath";
+import { speakWithElevenLabsOrFallback } from "@/lib/tts";
 import { usePreferences } from "@/lib/preferences";
 import { getBranchById } from "@/lib/branches";
 import { LhuiLogoMark } from "@/components/LhuiLogoMark";
@@ -412,13 +413,7 @@ export function CustomerPwaClient() {
 
   const speakSummary = (text: string) => {
     setSpeaking(true);
-    setTimeout(() => setSpeaking(false), 2200);
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = locale === "en" ? "en-PH" : "fil-PH";
-    utterance.rate = 0.96;
-    window.speechSynthesis.speak(utterance);
+    void speakWithElevenLabsOrFallback(text, locale, () => setSpeaking(false));
   };
 
   const handleConfirmPendingDeposit = () => {
