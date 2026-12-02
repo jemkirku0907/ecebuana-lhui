@@ -92,9 +92,61 @@ html.high-contrast article {
   animation: fade-up-soft 0.35s ease-out both;
 }
 
+@keyframes lhui-mascot-bob {
+  0%, 100% {
+    transform: translateY(0px) rotate(-1.2deg) scale(1);
+  }
+  42% {
+    transform: translateY(-7px) rotate(1.6deg) scale(1.025);
+  }
+  70% {
+    transform: translateY(-2px) rotate(-0.4deg) scale(1.008);
+  }
+}
+
+@keyframes lhui-mascot-wink {
+  0%, 34%, 50%, 100% {
+    opacity: 0;
+  }
+  37%, 47% {
+    opacity: 1;
+  }
+}
+
+@keyframes lhui-cloud-float {
+  0%, 100% {
+    transform: translateY(2px) scale(0.96);
+    opacity: 0.92;
+  }
+  42% {
+    transform: translateY(-4px) scale(1.04);
+    opacity: 1;
+  }
+  70% {
+    transform: translateY(-1px) scale(1);
+    opacity: 0.98;
+  }
+}
+
+.animate-lhui-bob {
+  animation: lhui-mascot-bob 3s ease-in-out infinite;
+  transform-origin: 55% 85%;
+}
+
+.animate-lhui-wink {
+  animation: lhui-mascot-wink 3s ease-in-out infinite;
+}
+
+.animate-lhui-cloud {
+  animation: lhui-cloud-float 3s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up,
-  .animate-pin-shake {
+  .animate-pin-shake,
+  .animate-lhui-bob,
+  .animate-lhui-wink,
+  .animate-lhui-cloud {
     animation: none !important;
     transition: none !important;
   }

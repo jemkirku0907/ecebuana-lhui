@@ -11,7 +11,7 @@ import {
   Settings,
 } from "lucide-react";
 import { usePreferences } from "@/lib/preferences";
-import { apiUrl } from "@/lib/basePath";
+import { AnimatedLhuiMascot } from "@/components/AnimatedLhuiMascot";
 import type { SupportedLocale } from "@/lib/demoData";
 
 type OnboardingStep = 0 | 1 | 2;
@@ -58,7 +58,7 @@ const ONBOARDING_COPY = {
       "Hackathon concept, not an official Cebuana Lhuillier product. Estimates only; pawn ticket is official.",
   },
   en: {
-    brandSubtitle: "Pawn Without Harm",
+    brandSubtitle: "Sangla na Walang Pinsala",
     ctaWelcome: "Get Started",
     ctaContinueApp: "Open App",
     back: "Back",
@@ -98,7 +98,7 @@ const ONBOARDING_COPY = {
       "Hackathon concept, not an official Cebuana Lhuillier product. Estimates only; pawn ticket is official.",
   },
   ceb: {
-    brandSubtitle: "Sangla nga Walay Kadaot",
+    brandSubtitle: "Sangla na Walang Pinsala",
     ctaWelcome: "Sugdi",
     ctaContinueApp: "Ablihi ang App",
     back: "Back",
@@ -192,27 +192,21 @@ export function LandingClient() {
       {/* TOP ZONE */}
       <header className="w-full">
         {step === 0 ? (
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-[#0b3d75] ring-1 ring-[#c7d4e3]/70">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#0b3d75]" />
-              eLhui Demo
-            </span>
-            <div className="flex items-center gap-2">
-              <Link
-                href="/branches"
-                aria-label="Find a branch"
-                className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/80 text-[#0b3d75] ring-1 ring-[#c7d4e3]/70 transition hover:bg-white"
-              >
-                <MapPin className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/settings"
-                aria-label="Open Settings"
-                className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/80 text-[#0b3d75] ring-1 ring-[#c7d4e3]/70 transition hover:bg-white"
-              >
-                <Settings className="h-4 w-4" />
-              </Link>
-            </div>
+          <div className="flex items-center justify-end gap-2">
+            <Link
+              href="/branches"
+              aria-label="Find a branch"
+              className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/80 text-[#0b3d75] ring-1 ring-[#c7d4e3]/70 transition hover:bg-white"
+            >
+              <MapPin className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/settings"
+              aria-label="Open Settings"
+              className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/80 text-[#0b3d75] ring-1 ring-[#c7d4e3]/70 transition hover:bg-white"
+            >
+              <Settings className="h-4 w-4" />
+            </Link>
           </div>
         ) : (
           <div className="flex items-center justify-between py-1">
@@ -233,28 +227,15 @@ export function LandingClient() {
 
       {/* BODY ZONE */}
       {step === 0 && (
-        <section className="animate-fade-up my-auto flex flex-col items-center py-6 text-center">
-          {/* Mascot Hero */}
-          <div className="relative mb-3 flex items-center justify-center">
-            <div className="absolute h-40 w-40 rounded-full bg-[#0b3d75]/[0.07] blur-2xl" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={apiUrl("/mascot/lhui-mascot.png")}
-              alt="Lhui eagle mascot"
-              className="relative h-[196px] w-[196px] object-contain drop-shadow-[0_14px_22px_rgba(11,61,117,0.14)]"
-            />
-          </div>
+        <section className="animate-fade-up my-auto flex flex-col items-center py-4 text-center">
+          {/* Animated Eagle Mascot */}
+          <AnimatedLhuiMascot message="Kumusta!" />
 
-          <div className="mb-1.5 flex items-center justify-center gap-2">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#0b3d75] text-[13px] font-bold text-white shadow-xs">
-              eL
-            </span>
-            <h1 className="text-[32px] font-bold leading-[38px] tracking-tight text-[#0f1729]">
-              eLhui
-            </h1>
-          </div>
+          <h1 className="text-[34px] font-bold leading-[40px] tracking-tight text-[#0f1729]">
+            eLhui
+          </h1>
 
-          <p className="text-[12px] font-semibold uppercase tracking-[1.2px] text-[#0b3d75]">
+          <p className="mt-1 text-[12px] font-semibold uppercase tracking-[1.2px] text-[#0b3d75]">
             PAWN TO IPON
           </p>
           <p className="mt-1 text-[15px] leading-[22px] text-[#63738c]">

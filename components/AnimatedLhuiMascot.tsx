@@ -1,0 +1,73 @@
+"use client";
+
+import { apiUrl } from "@/lib/basePath";
+
+interface AnimatedLhuiMascotProps {
+  message?: string;
+}
+
+export function AnimatedLhuiMascot({
+  message = "Kumusta!",
+}: AnimatedLhuiMascotProps) {
+  return (
+    <div className="relative mb-2 flex h-[220px] w-[240px] items-center justify-center select-none">
+      {/* Soft ambient mist glow behind mascot */}
+      <div className="pointer-events-none absolute h-44 w-44 rounded-full bg-[#0b3d75]/[0.07] blur-2xl" />
+
+      {/* Animated "Kumusta!" speech cloud */}
+      <div className="animate-lhui-cloud pointer-events-none absolute left-1 top-3 z-20">
+        <div className="relative rounded-2xl border border-[#c7d4e3] bg-white px-3.5 py-1.5 text-[12px] font-bold tracking-tight text-[#0b3d75] shadow-[0_6px_16px_-4px_rgba(11,61,117,0.18)]">
+          <span>{message}</span>
+          {/* Speech tail pointing toward eagle */}
+          <span
+            aria-hidden="true"
+            className="absolute -bottom-1.5 right-4 h-3 w-3 rotate-45 border-b border-r border-[#c7d4e3] bg-white"
+          />
+        </div>
+      </div>
+
+      {/* Breathing / bobbing eagle mascot with synchronized 3s wink overlay */}
+      <div className="animate-lhui-bob relative h-[212px] w-[202px]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={apiUrl("/mascot/lhui-mascot.png")}
+          alt="Lhui eagle mascot waving Kumusta"
+          className="h-full w-full object-contain drop-shadow-[0_14px_22px_rgba(11,61,117,0.15)]"
+        />
+
+        {/* Resolution-independent SVG eyelid overlay aligned to the 823x862 mascot PNG */}
+        <svg
+          viewBox="0 0 823 862"
+          aria-hidden="true"
+          className="animate-lhui-wink pointer-events-none absolute inset-0 h-full w-full"
+        >
+          {/* Warm cream feather patch covering the viewer's right eye during the wink */}
+          <ellipse
+            cx="577"
+            cy="211"
+            rx="38"
+            ry="44"
+            fill="#FBF1DE"
+            transform="rotate(-8 577 211)"
+          />
+          {/* Happy curved wink lash */}
+          <path
+            d="M 547 214 Q 577 190 607 208"
+            fill="none"
+            stroke="#3A2112"
+            strokeWidth="12"
+            strokeLinecap="round"
+          />
+          {/* Subtle lower cheek smile highlight */}
+          <path
+            d="M 556 232 Q 579 224 600 229"
+            fill="none"
+            stroke="#E9CFAF"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+        </svg>
+      </div>
+    </div>
+  );
+}
