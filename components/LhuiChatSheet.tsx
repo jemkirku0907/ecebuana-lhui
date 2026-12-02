@@ -1,0 +1,530 @@
+"use client";
+
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  ArrowRight,
+  MessageCircle,
+  Send,
+  Volume2,
+  X,
+} from "lucide-react";
+import { usePreferences } from "@/lib/preferences";
+import {
+  INITIAL_CARD_STATE,
+  MARITES_TICKET,
+  type CardState,
+} from "@/lib/demoData";
+import { calculatePawnCosts } from "@/lib/cost";
+import { buildIponPlans, calculateFundingProgress } from "@/lib/plan";
+import { evaluateDebtTrapRisk } from "@/lib/risk";
+import { getBranchById, isOpenNow } from "@/lib/branches";
+import {
+  getQuickReplies,
+  runLhuiChatFallback,
+  type LhuiChatAction,
+  type LhuiChatContext,
+  type LhuiScreenId,
+} from "@/lib/lhuiChat";
+import { apiUrl } from "@/lib/basePath";
+import { LhuiLogoMark } from "@/components/LhuiLogoMark";
+
+interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  actions?: LhuiChatAction[];
+}
+
+const MAX_MESSAGES = 20;
+
+interface LhuiChatPanelProps {
+  mode?: "customer" | "staff";
+  contextOverride?: Partial<LhuiChatContext>;
+  onClose?: () => void;
+  embedded?: boolean;
+}
+
+export function LhuiChatPanel({
+  mode = "customer",
+  contextOverride,
+  onClose,
+  embedded = false,
+}: LhuiChatPanelProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const { lang, voiceEnabled, speechSupported, selectedBranchId } =
+    usePreferences();
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [pointsBalance, setPointsBalance] = useState<number>(
+    INITIAL_CARD_STATE.points
+  );
+  const listRef = useRef<HTMLDivElement | null>(null);
+
+  // Sync live points from localStorage if updated
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("lhui_nfc_card_24K-8841");
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<CardState>;
+        if (typeof parsed.points === "number") {
+          setPointsBalance(parsed.points);
+        }
+      }
+    } catch {
+      // Ignore
+    }
+  }, [pathname, searchParams]);
+
+  // Clear session history on Reset Demo event
+  useEffect(() => {
+    const onReset = () => setMessages([]);
+    window.addEventListener("lhui:reset", onReset);
+    return () => window.removeEventListener("lhui:reset", onReset);
+  }, []);
+
+  const currentScreen: LhuiScreenId = useMemo(() => {
+    if (mode === "staff") return "staff";
+    if (pathname.startsWith("/branches")) return "branches";
+    if (pathname.startsWith("/settings")) return "settings";
+    if (pathname.startsWith("/card")) return "card";
+    if (pathname.startsWith("/branch")) return "staff";
+    if (pathname.startsWith("/app")) {
+      const view = searchParams.get("view");
+      if (view === "truecost") return "true-cost";
+      if (view === "plan") return "plan";
+      if (view === "pass") return "branch-pass";
+      return "home";
+    }
+    return "landing";
+  }, [mode, pathname, searchParams]);
+
+  const lhuiContext: LhuiChatContext = useMemo(() => {
+    const ticket = MARITES_TICKET;
+    const costs = calculatePawnCosts({
+      principal: ticket.principal,
+      monthlyRate: ticket.monthlyRate,
+      renewals: ticket.renewals,
+      daysLeft: ticket.daysLeft,
+      points24k: pointsBalance,
+      applyPointsDiscount: true,
+    });
+    const progress = calculateFundingProgress(
+      ticket.savedAmount,
+      costs.redeemToday
+    );
+    const plans = buildIponPlans({
+      targetRedeemAmount: costs.redeemToday,
+      savedAmount: ticket.savedAmount,
+      dailyIncome: ticket.dailyIncome,
+      daysLeft: ticket.daysLeft,
+    });
+    const activePlan =
+      plans.find((p) => p.id === ticket.selectedPlan) ?? plans[1];
+    const risk = evaluateDebtTrapRisk({
+      renewals: ticket.renewals,
+      planDailyAmount: activePlan.dailyAmount,
+      dailyIncome: ticket.dailyIncome,
+      daysLeft: ticket.daysLeft,
+      fundedPct: progress.fundedPct,
+      redeemCost: costs.redeemToday,
+      aiValueHigh: ticket.aiValueHigh,
+      workCritical: ticket.workCritical,
+    });
+    const branch = getBranchById(selectedBranchId);
+
+    const base: LhuiChatContext = {
+      lang,
+      screen: currentScreen,
+      ticket: {
+        itemType: ticket.itemName,
+        principal: ticket.principal,
+        monthlyRate: ticket.monthlyRate,
+        pawnDate: "2026-09-20",
+        renewalsDone: ticket.renewals,
+        deadline: ticket.dueDateLabel,
+      },
+      trueCost: {
+        redeemToday: costs.redeemToday,
+        redeemAtDeadline: costs.redeemLastDay,
+        renewToday: costs.renewToday,
+        trapAfter3Renewals:
+          costs.renewalTrapSteps[2]?.cumulativeFees ?? costs.renewToday * 3,
+      },
+      plan: {
+        name:
+          activePlan.id === "light"
+            ? "Light"
+            : activePlan.id === "fast"
+              ? "Fast"
+              : "Balanced",
+        amountPerPeriod: activePlan.dailyAmount,
+        period: "day",
+        shareOfIncome: activePlan.incomePct,
+      },
+      risk: {
+        level: risk.overallLevel,
+        firedRules: risk.alerts.map((a) => a.code),
+      },
+      value: {
+        low: ticket.aiValueLow,
+        high: ticket.aiValueHigh,
+      },
+      branch: {
+        name: branch.name,
+        distanceKm: null,
+        openNow: isOpenNow(branch),
+      },
+      points: {
+        balance: pointsBalance,
+        estimatedInterestOffset: costs.pointsDiscount,
+        isDemo: true,
+      },
+    };
+
+    return {
+      ...base,
+      ...contextOverride,
+      lang,
+      screen: contextOverride?.screen ?? base.screen,
+    };
+  }, [lang, currentScreen, pointsBalance, selectedBranchId, contextOverride]);
+
+  const quickReplies = useMemo(
+    () => getQuickReplies(lhuiContext.screen, lang, mode),
+    [lhuiContext.screen, lang, mode]
+  );
+
+  useEffect(() => {
+    if (listRef.current) {
+      listRef.current.scrollTop = listRef.current.scrollHeight;
+    }
+  }, [messages, loading]);
+
+  const speakText = (text: string) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang === "en" ? "en-PH" : "fil-PH";
+    u.rate = 0.96;
+    window.speechSynthesis.speak(u);
+  };
+
+  const handleAction = (action: LhuiChatAction) => {
+    if (action.type === "prefill_question") {
+      setInput(action.question);
+      return;
+    }
+    const routeMap: Record<typeof action.screen, string> = {
+      "true-cost": "/app?view=truecost",
+      plan: "/app?view=plan",
+      branches: "/branches",
+      "branch-pass": "/app?view=pass",
+      settings: "/settings",
+    };
+    router.push(routeMap[action.screen]);
+    onClose?.();
+  };
+
+  const sendMessage = useCallback(
+    async (rawText: string) => {
+      const trimmed = rawText.trim().slice(0, 500);
+      if (!trimmed || loading) return;
+
+      const userMsg: ChatMessage = {
+        id: `u-${Date.now()}`,
+        role: "user",
+        text: trimmed,
+      };
+      setMessages((prev) => [...prev, userMsg].slice(-MAX_MESSAGES));
+      setInput("");
+      setLoading(true);
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+
+      try {
+        const res = await fetch(apiUrl("/api/lhui"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "chat",
+            mode,
+            message: trimmed,
+            lhuiContext,
+          }),
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+
+        if (!res.ok) {
+          throw new Error("Fallback");
+        }
+
+        const json = (await res.json()) as {
+          reply?: string;
+          actions?: LhuiChatAction[];
+        };
+
+        const replyText =
+          json.reply?.trim() ||
+          runLhuiChatFallback(trimmed, lhuiContext, mode).reply;
+        const replyActions = Array.isArray(json.actions) ? json.actions : [];
+
+        setMessages((prev) =>
+          [
+            ...prev,
+            {
+              id: `a-${Date.now()}`,
+              role: "assistant" as const,
+              text: replyText,
+              actions: replyActions,
+            },
+          ].slice(-MAX_MESSAGES)
+        );
+      } catch {
+        clearTimeout(timer);
+        const fallback = runLhuiChatFallback(trimmed, lhuiContext, mode);
+        setMessages((prev) =>
+          [
+            ...prev,
+            {
+              id: `a-${Date.now()}`,
+              role: "assistant" as const,
+              text: fallback.reply,
+              actions: fallback.actions,
+            },
+          ].slice(-MAX_MESSAGES)
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [loading, mode, lhuiContext]
+  );
+
+  return (
+    <div
+      className={
+        embedded
+          ? "flex flex-col rounded-2xl border border-slate-200 bg-white"
+          : "flex h-full flex-col bg-white"
+      }
+    >
+      {/* Header */}
+      <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
+        <div className="flex items-center gap-2.5">
+          <LhuiLogoMark size={30} />
+          <div>
+            <p className="text-sm font-bold text-slate-900">
+              {mode === "staff" ? "Lhui Teller Copilot" : "Tanungin si Lhui"}
+            </p>
+            <p className="text-xs text-slate-500">
+              {mode === "staff"
+                ? "Short scripts you can read aloud"
+                : "Estimate lang. Pawn ticket ang opisyal na basehan."}
+            </p>
+          </div>
+        </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Isara ang chat"
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        )}
+      </div>
+
+      {/* Messages Area */}
+      <div
+        ref={listRef}
+        className={`flex-1 space-y-3 overflow-y-auto px-4 py-4 ${
+          embedded ? "max-h-[340px] min-h-[200px]" : ""
+        }`}
+      >
+        {messages.length === 0 && (
+          <div className="rounded-2xl bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">
+            {mode === "staff"
+              ? "Pumili ng tanong sa ibaba o mag-type para makakuha ng maikling script na puwedeng basahin sa customer."
+              : "Kumusta. Puwede mo akong tanungin tungkol sa True Cost, plano ayon sa kita, o kung ano ang dadalhin sa branch."}
+          </div>
+        )}
+
+        {messages.map((msg) => (
+          <div
+            key={msg.id}
+            className={`flex flex-col ${
+              msg.role === "user" ? "items-end" : "items-start"
+            }`}
+          >
+            <div
+              className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                msg.role === "user"
+                  ? "bg-[#0B5ED7] text-white"
+                  : "bg-slate-100 text-slate-900"
+              }`}
+            >
+              <p>{msg.text}</p>
+            </div>
+
+            {msg.role === "assistant" && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                {msg.actions?.map((act, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => handleAction(act)}
+                    className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[#0B5ED7] bg-blue-50 px-3 text-xs font-semibold text-[#003876] hover:bg-blue-100"
+                  >
+                    <span>{act.label}</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                ))}
+                {voiceEnabled && speechSupported && (
+                  <button
+                    type="button"
+                    onClick={() => speakText(msg.text)}
+                    className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" />
+                    <span>Pakinggan</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+
+        {loading && (
+          <div className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-100 px-4 py-3 text-xs font-medium text-slate-600">
+            <span>Nag-iisip si Lhui...</span>
+          </div>
+        )}
+      </div>
+
+      {/* Contextual Quick Reply Chips */}
+      <div className="flex shrink-0 flex-wrap gap-1.5 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5">
+        {quickReplies.map((q) => (
+          <button
+            key={q}
+            type="button"
+            disabled={loading}
+            onClick={() => void sendMessage(q)}
+            className="min-h-[36px] rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-[#003876] hover:bg-blue-50 disabled:opacity-50"
+          >
+            {q}
+          </button>
+        ))}
+      </div>
+
+      {/* Input Form */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void sendMessage(input);
+        }}
+        className="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white px-4 py-3"
+      >
+        <input
+          type="text"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          maxLength={500}
+          placeholder={
+            mode === "staff"
+              ? "Magtanong para sa teller script..."
+              : "Magtanong kay Lhui..."
+          }
+          className="min-h-[48px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 outline-none focus:border-[#0B5ED7] focus:bg-white"
+        />
+        <button
+          type="submit"
+          disabled={loading || !input.trim()}
+          className="inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-xl bg-[#0B5ED7] px-4 text-sm font-semibold text-white hover:bg-[#003876] disabled:bg-slate-300"
+        >
+          <Send className="h-4 w-4" />
+          <span>Send</span>
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function LhuiChatDockInner() {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const touchStartY = useRef<number | null>(null);
+
+  // Staff console (/branch) mounts its own staff-mode copilot panel
+  if (pathname.startsWith("/branch") && !pathname.startsWith("/branches")) {
+    return null;
+  }
+
+  return (
+    <>
+      {!open && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="fixed bottom-20 right-4 z-40 inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[#003876] px-4 text-sm font-bold text-white shadow-lg transition hover:bg-[#0B5ED7]"
+        >
+          <MessageCircle className="h-4 w-4" />
+          <span>Tanungin si Lhui</span>
+        </button>
+      )}
+
+      {open && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Tanungin si Lhui"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45"
+        >
+          <div
+            onTouchStart={(e) => {
+              touchStartY.current = e.touches[0]?.clientY ?? null;
+            }}
+            onTouchEnd={(e) => {
+              if (touchStartY.current === null) return;
+              const endY = e.changedTouches[0]?.clientY ?? touchStartY.current;
+              if (endY - touchStartY.current > 90) {
+                setOpen(false);
+              }
+              touchStartY.current = null;
+            }}
+            className="flex h-[90vh] w-full max-w-[390px] flex-col overflow-hidden rounded-t-[24px] bg-white shadow-2xl sm:h-[640px]"
+          >
+            <div className="flex shrink-0 justify-center pt-2">
+              <div className="h-1.5 w-12 rounded-full bg-slate-300" />
+            </div>
+            <div className="min-h-0 flex-1">
+              <LhuiChatPanel mode="customer" onClose={() => setOpen(false)} />
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function LhuiChatDock() {
+  return (
+    <Suspense fallback={null}>
+      <LhuiChatDockInner />
+    </Suspense>
+  );
+}

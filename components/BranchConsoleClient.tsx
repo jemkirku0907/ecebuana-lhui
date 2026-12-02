@@ -48,8 +48,9 @@ import { evaluateDebtTrapRisk } from "@/lib/risk";
 import { runLhuiLocalFallback } from "@/lib/lhuiFallback";
 import { apiUrl } from "@/lib/basePath";
 import { usePreferences } from "@/lib/preferences";
-import { getBranchById } from "@/lib/branches";
+import { getBranchById, isOpenNow } from "@/lib/branches";
 import { TurnstileGate } from "@/components/TurnstileGate";
+import { LhuiChatPanel } from "@/components/LhuiChatSheet";
 
 type ConsoleTab = "desk" | "queue" | "impact" | "assist";
 
@@ -1090,73 +1091,65 @@ export function BranchConsoleClient() {
         )}
 
         {/* =================================================================
-            WINDOW 4: LHUI TELLER ASSIST Q&A
+            WINDOW 4: LHUI TELLER COPILOT (Reuses LhuiChatPanel mode="staff")
             ================================================================= */}
         {activeTab === "assist" && (
-          <section className="ios-card p-5 sm:p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4 text-[#0B5ED7]" />
-                  <h2 className="text-base font-bold text-[#1C1C1E]">
-                    Lhui Teller Assist
-                  </h2>
-                </div>
-                <p className="mt-0.5 text-xs text-[#636366]">
-                  Ask plain-language questions and read the warm Taglish/Bisaya
-                  script aloud for {pass.customerName}.
-                </p>
-              </div>
-              <span className="rounded-full bg-[#F2F2F7] px-2.5 py-0.5 text-[10px] font-semibold uppercase text-[#636366]">
-                {assistSource === "gemini" ? "Gemini 2.5" : "Local Engine"}
-              </span>
-            </div>
+          <LhuiChatPanel
+            mode="staff"
+            embedded
+            contextOverride={{
+              screen: "staff",
+              ticket: {
+                itemType: pass.itemName,
+                principal: pass.principal,
+                monthlyRate: pass.monthlyRate,
+                pawnDate: "2026-09-20",
+                renewalsDone: pass.renewals,
+                deadline: pass.dueDateLabel,
+              },
+              trueCost: {
+                redeemToday: costs.redeemToday,
+                redeemAtDeadline: costs.redeemLastDay,
+                renewToday: costs.renewToday,
+                trapAfter3Renewals:
+                  costs.renewalTrapSteps[2]?.cumulativeFees ??
+                  costs.renewToday * 3,
+              },
+              plan: {
+                name: activePlan.id,
+                amountPerPeriod: activePlan.dailyAmount,
+                period: "day",
+                shareOfIncome: activePlan.incomePct,
+              },
+              risk: {
+                level: risk.overallLevel,
+                firedRules: risk.alerts.map((a) => a.code),
+              },
+              value: { low: pass.aiValueLow, high: pass.aiValueHigh },
+              branch: {
+                name: activeBranch.name,
+                distanceKm: null,
+                openNow: isOpenNow(activeBranch),
+              },
+              points: {
+                balance: card.points,
+                estimatedInterestOffset: discountPeso,
+                isDemo: true,
+              },
+            }}
+          />
+        )}
 
-            <div className="mt-4 flex flex-wrap gap-2">
-              {[
-                "Bakit ganito kalaki ang babayaran niya?",
-                "Paano ipaliwanag ang PD 114?",
-              ].map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => handleAskTellerAssist(preset)}
-                  className="rounded-full bg-[#EDF5FC] px-3 py-1.5 text-xs font-semibold text-[#003876] hover:bg-blue-100"
-                >
-                  {preset}
-                </button>
-              ))}
-            </div>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleAskTellerAssist();
-              }}
-              className="mt-4 flex gap-2"
-            >
-              <input
-                type="text"
-                value={staffQuestion}
-                onChange={(e) => setStaffQuestion(e.target.value)}
-                placeholder="Ask Lhui for a Taglish/Bisaya script..."
-                className="flex-1 rounded-xl border border-[#E5E5EA] bg-[#F2F2F7] px-4 py-2.5 text-sm text-[#1C1C1E] outline-none focus:border-[#0B5ED7] focus:bg-white"
-              />
-              <button
-                type="submit"
-                disabled={assistLoading}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#003876] px-4 py-2.5 text-sm font-semibold text-white active:opacity-85 disabled:opacity-60"
-              >
-                <Send className="h-4 w-4" />
-                <span>Ask</span>
-              </button>
-            </form>
-
-            {assistAnswer && (
-              <div className="mt-4 rounded-2xl border border-[#0B5ED7]/20 bg-[#EDF5FC] p-4 text-sm leading-relaxed text-[#1C1C1E]">
-                {assistAnswer}
-              </div>
-            )}
+        {/* Technical Debug Panel (only visible at /branch?debug=1) */}
+        {searchParams.get("debug") === "1" && (
+          <section className="ios-card border-amber-300 bg-amber-50 p-4 text-xs text-slate-800">
+            <p className="font-bold uppercase text-amber-900">
+              Staff Debug Diagnostics (/branch?debug=1)
+            </p>
+            <p className="mt-1 font-mono">
+              Tag: NTAG213 • Card: {card.cardId} • Last Sync: {card.lastSyncedAt}{" "}
+              • Queue: {card.queueNumber} ({card.queueStatus})
+            </p>
           </section>
         )}
       </main>

@@ -165,6 +165,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem(SAVED_KEY);
       localStorage.removeItem("lhui_nfc_card_24K-8841");
       localStorage.removeItem("lhui.langHintDismissed");
+      window.dispatchEvent(new CustomEvent("lhui:reset"));
     } catch {
       // Ignore
     }

@@ -42,9 +42,31 @@ export function NfcCardClient({ cardId }: NfcCardClientProps) {
   const [lockedOut, setLockedOut] = useState(false);
   const [shaking, setShaking] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
+  const [offlineCacheVerified, setOfflineCacheVerified] = useState(false);
   const [syncing, setSyncing] = useState(false);
 
   const storageKey = `${STORAGE_PREFIX}${cardId}`;
+
+  // Verify actual Service Worker + local data availability before claiming offline support
+  useEffect(() => {
+    let active = true;
+    const verifyOfflineSupport = async () => {
+      try {
+        const hasSw =
+          typeof navigator !== "undefined" &&
+          "serviceWorker" in navigator &&
+          Boolean(navigator.serviceWorker.controller);
+        const hasLocal = Boolean(localStorage.getItem(storageKey));
+        if (active) setOfflineCacheVerified(hasSw && hasLocal);
+      } catch {
+        if (active) setOfflineCacheVerified(false);
+      }
+    };
+    void verifyOfflineSupport();
+    return () => {
+      active = false;
+    };
+  }, [storageKey, card.lastSyncedAt]);
 
   const hydrateFromLocalOrChip = useCallback(() => {
     try {
@@ -97,11 +119,11 @@ export function NfcCardClient({ cardId }: NfcCardClientProps) {
   }, [cardId, hydrateFromLocalOrChip, storageKey]);
 
   useEffect(() => {
-    syncCardFromServer();
+    void syncCardFromServer();
 
     const onOnline = () => {
       setIsOffline(false);
-      syncCardFromServer();
+      void syncCardFromServer();
     };
     const onOffline = () => {
       setIsOffline(true);
@@ -112,7 +134,7 @@ export function NfcCardClient({ cardId }: NfcCardClientProps) {
     window.addEventListener("offline", onOffline);
 
     const interval = setInterval(() => {
-      if (navigator.onLine) syncCardFromServer();
+      if (navigator.onLine) void syncCardFromServer();
     }, 4500);
 
     return () => {
@@ -170,79 +192,69 @@ export function NfcCardClient({ cardId }: NfcCardClientProps) {
     );
   };
 
-  /* SCREEN 03 — 24K NFC Card Tap & Offline PIN Gate */
+  const statusText = isOffline
+    ? offlineCacheVerified
+      ? "Walang internet. Maitatala pa rin ang bayad mo at mag-sync mamaya."
+      : "Walang internet ngayon. Ipinapakita ang huling naka-save na detalye."
+    : "Nakilala ang card mo.";
+
+  /* LOCKED PIN GATE */
   if (!unlocked) {
     return (
-      <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col items-center bg-[#F2F2F7] px-6 pb-10 pt-5">
-        {/* Top Nav + NTAG213 Offline Pill */}
+      <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col items-center bg-[#F2F2F7] px-6 pb-24 pt-5">
         <div className="mb-4 flex w-full items-center justify-between">
           <Link
             href="/app"
-            className="inline-flex items-center gap-0.5 text-[15px] font-medium text-[#0B63B2] active:opacity-60"
+            className="inline-flex min-h-[44px] items-center gap-0.5 text-[15px] font-medium text-[#0B63B2] active:opacity-60"
           >
             <ChevronLeft className="h-4 w-4" />
-            <span>Back</span>
+            <span>Bumalik</span>
           </Link>
-          <span className="text-[11px] font-medium text-[#8E8E93]">
-            {card.cardId}
+          <span className="text-[12px] font-medium text-[#636366]">
+            Demo Card
           </span>
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-full border border-[#E5E5EA] bg-white px-4 py-1.5 text-[12px] font-medium text-[#1C1C1E]">
-          <span
-            className={`h-2 w-2 rounded-full ${
-              isOffline ? "bg-[#C97000]" : "bg-[#0B63B2]"
-            }`}
-          />
-          <span>
-            {isOffline
-              ? "Offline Mode • Last Synced"
-              : "NTAG213 Detected • Offline Ready"}
-          </span>
+        {/* Plain human status banner (no technical jargon) */}
+        <div className="w-full rounded-2xl border border-[#E5E5EA] bg-white px-4 py-2.5 text-center text-[13px] font-medium text-[#1C1C1E]">
+          {statusText}
         </div>
 
-        {/* Masked eCebuana 24K Card (Figma 1:125) */}
+        {/* Masked 24K Card */}
         <section
-          aria-label="Masked eCebuana 24K Card"
-          className="ecebuana-hero-card mt-5 flex h-[190px] w-full flex-col justify-between rounded-[24px] px-6 py-[22px] text-white"
+          aria-label="Masked 24K Card"
+          className="ecebuana-hero-card mt-4 flex h-[184px] w-full flex-col justify-between rounded-[22px] px-6 py-5 text-white"
         >
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="h-[22px] w-[22px] rounded-[6px] bg-[#F5B700]" />
-              <span className="text-[16px] font-bold tracking-[-0.3px] text-white">
-                eCebuana 24K
-              </span>
-            </div>
-            <span className="text-[11px] font-semibold tracking-[0.8px] text-[#C5E1FA]">
-              LOCKED
+            <span className="text-[16px] font-bold text-white">
+              eLhui 24K Card
+            </span>
+            <span className="text-[12px] font-semibold text-[#C5E1FA]">
+              Locked
             </span>
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="h-[28px] w-[38px] rounded-[6px] bg-[#F5B700]/95" />
+            <span className="h-[26px] w-[36px] rounded-[6px] bg-[#F5B700]" />
             <span className="text-[18px] font-semibold tracking-[2.5px] text-white tabular-nums">
               ••••  ••••  {card.cardId.slice(-4)}
             </span>
           </div>
 
-          <div className="flex items-center justify-between">
-            <span className="text-[12px] text-[#C5E1FA]">
-              Enter PIN to view points &amp; queue ticket
-            </span>
-            <span className="text-[11px] font-bold text-[#F5B700]">
-              NFC PASS
-            </span>
+          <div className="flex items-center justify-between text-[12px] text-[#C5E1FA]">
+            <span>Ilagay ang PIN para makita ang points</span>
+            <span className="font-semibold text-[#F5B700]">Demo</span>
           </div>
         </section>
 
         {/* PIN Header & Dots */}
         <div className="mt-6 text-center">
-          <h1 className="text-[18px] font-semibold tracking-[-0.3px] text-[#1C1C1E]">
-            Enter 4-Digit MPIN
+          <h1 className="text-[18px] font-semibold text-[#1C1C1E]">
+            Ilagay ang 4-Digit PIN
           </h1>
-          <p className="mt-1 text-[12px] text-[#8E8E93]">
-            Verified locally on device • Demo PIN:{" "}
-            <span className="font-semibold text-[#636366] tabular-nums">1234</span>
+          <p className="mt-1 text-[13px] text-[#636366]">
+            Demo PIN:{" "}
+            <span className="font-semibold text-[#1C1C1E] tabular-nums">1234</span>
           </p>
         </div>
 
@@ -250,7 +262,7 @@ export function NfcCardClient({ cardId }: NfcCardClientProps) {
           className={`mt-5 flex items-center gap-5 ${
             shaking ? "animate-pin-shake" : ""
           }`}
-          aria-label="MPIN progress"
+          aria-label="PIN progress"
         >
           {[0, 1, 2, 3].map((idx) => {
             const filled = idx < pin.length;
@@ -268,54 +280,53 @@ export function NfcCardClient({ cardId }: NfcCardClientProps) {
         </div>
 
         {attempts > 0 && !lockedOut && (
-          <p className="mt-3 text-[12px] font-medium text-[#D70015]">
-            Incorrect PIN. {3 - attempts} attempt{3 - attempts === 1 ? "" : "s"} left.
+          <p className="mt-3 text-[13px] font-medium text-[#D70015]">
+            Maling PIN. May {3 - attempts} subok ka pa.
           </p>
         )}
 
         {lockedOut ? (
           <div className="mt-6 w-full rounded-[20px] bg-[#FFF1F0] p-5 text-center">
-            <p className="text-[14px] font-semibold text-[#D70015]">
-              Temporarily Locked (3 attempts)
+            <p className="text-[15px] font-semibold text-[#D70015]">
+              Pansamantalang naka-lock ang card.
             </p>
-            <p className="mt-1 text-[12px] text-[#636366]">
-              Reset the local lock to continue your demo.
+            <p className="mt-1 text-[13px] text-[#636366]">
+              Pindutin ang reset para subukan ulit ang demo.
             </p>
             <button
               type="button"
               onClick={handleResetLock}
-              className="mt-3.5 w-full rounded-[14px] bg-[#0B63B2] py-3 text-[14px] font-semibold text-white active:opacity-85"
+              className="mt-3.5 min-h-[48px] w-full rounded-[14px] bg-[#0B63B2] text-[14px] font-semibold text-white active:opacity-85"
             >
               Reset PIN Lock (Demo)
             </button>
           </div>
         ) : (
-          /* Circular White Apple Keypad (Figma 1:145) */
           <div className="mt-6 grid grid-cols-3 gap-x-[22px] gap-y-[14px]">
             {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
               <button
                 key={digit}
                 type="button"
                 onClick={() => handleDigit(digit)}
-                className="flex h-[66px] w-[66px] items-center justify-center rounded-full border border-[#E5E5EA] bg-white text-[26px] font-medium text-[#1C1C1E] transition active:bg-[#E5E5EA] tabular-nums"
+                className="flex h-[64px] w-[64px] items-center justify-center rounded-full border border-[#E5E5EA] bg-white text-[24px] font-medium text-[#1C1C1E] transition active:bg-[#E5E5EA] tabular-nums"
               >
                 {digit}
               </button>
             ))}
-            <div className="h-[66px] w-[66px]" />
+            <div className="h-[64px] w-[64px]" />
             <button
               type="button"
               onClick={() => handleDigit("0")}
-              className="flex h-[66px] w-[66px] items-center justify-center rounded-full border border-[#E5E5EA] bg-white text-[26px] font-medium text-[#1C1C1E] transition active:bg-[#E5E5EA] tabular-nums"
+              className="flex h-[64px] w-[64px] items-center justify-center rounded-full border border-[#E5E5EA] bg-white text-[24px] font-medium text-[#1C1C1E] transition active:bg-[#E5E5EA] tabular-nums"
             >
               0
             </button>
             <button
               type="button"
               onClick={handleDelete}
-              className="flex h-[66px] w-[66px] items-center justify-center rounded-full text-[14px] font-medium text-[#636366] active:opacity-60"
+              className="flex h-[64px] w-[64px] items-center justify-center rounded-full text-[14px] font-medium text-[#636366] active:opacity-60"
             >
-              Delete
+              Burahin
             </button>
           </div>
         )}
@@ -323,95 +334,100 @@ export function NfcCardClient({ cardId }: NfcCardClientProps) {
     );
   }
 
-  /* SCREEN 04 — Unlocked 24K NFC + Live Queue */
+  /* UNLOCKED 24K REWARDS + LIVE QUEUE */
   return (
-    <main className="mx-auto min-h-screen w-full max-w-[390px] bg-[#F2F2F7] px-5 pb-12 pt-5">
-      {/* Nav Header (Figma 1:180) */}
+    <main className="mx-auto min-h-screen w-full max-w-[390px] bg-[#F2F2F7] px-5 pb-24 pt-5">
       <header className="mb-4 flex items-center justify-between">
         <div>
           <Link
-            href="/"
-            className="mb-0.5 inline-flex items-center gap-0.5 text-[13px] font-medium text-[#0B63B2]"
+            href="/app"
+            className="mb-0.5 inline-flex items-center gap-0.5 text-[14px] font-medium text-[#0B63B2]"
           >
-            <ChevronLeft className="h-3.5 w-3.5" />
-            <span>eCebuana</span>
+            <ChevronLeft className="h-4 w-4" />
+            <span>Bumalik</span>
           </Link>
-          <h1 className="text-[26px] font-bold leading-tight tracking-[-0.6px] text-[#1C1C1E]">
+          <h1 className="text-[24px] font-bold leading-tight text-[#1C1C1E]">
             24K Rewards
           </h1>
         </div>
         <button
           type="button"
-          onClick={syncCardFromServer}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F5E9] px-3 py-1.5 text-[11px] font-semibold text-[#1D8A4E] active:opacity-80"
+          onClick={() => void syncCardFromServer()}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#E5E5EA] bg-white px-3.5 text-[12px] font-semibold text-[#1C1C1E] active:opacity-80"
         >
-          <span>{isOffline ? "Offline Mode" : "Offline Ready"}</span>
-          <RefreshCw className={`h-3 w-3 ${syncing ? "animate-spin" : ""}`} />
+          <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
+          <span>I-sync</span>
         </button>
       </header>
 
-      <div className="space-y-[15px]">
-        {/* Unlocked 24K Card (Figma 1:185) */}
-        <section className="ecebuana-hero-card flex h-[196px] flex-col justify-between rounded-[24px] px-[22px] py-5 text-white">
+      <div className="space-y-4">
+        {isOffline && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-medium text-amber-900">
+            {statusText}
+          </div>
+        )}
+
+        {/* Unlocked 24K Card */}
+        <section className="ecebuana-hero-card flex min-h-[188px] flex-col justify-between rounded-[22px] px-5 py-5 text-white">
           <div className="flex items-center justify-between">
             <p className="text-[13px] font-medium text-[#C5E1FA]">
-              {card.holderName} • {card.cardId}
+              {card.holderName} (Demo)
             </p>
-            <span className="rounded-full bg-[#F5B700] px-2.5 py-1 text-[11px] font-bold text-[#1C1C1E]">
-              GOOD PAYER
+            <span className="rounded-full bg-[#F5B700] px-2.5 py-0.5 text-[11px] font-bold text-[#1C1C1E]">
+              Good Payer
             </span>
           </div>
 
-          <div>
-            <p className="text-[12px] text-[#C5E1FA]">Available Points (Demo)</p>
-            <p className="text-[38px] font-bold leading-tight tracking-[-1px] text-white tabular-nums">
+          <div className="my-2">
+            <p className="text-[13px] text-[#C5E1FA]">Available Points (Demo)</p>
+            <p className="text-[36px] font-bold leading-tight text-white tabular-nums">
               {card.points.toLocaleString("en-PH")} pts
             </p>
             <p className="text-[13px] font-semibold text-[#F5B700] tabular-nums">
-              Worth {formatPesoExact(discountPeso)} off your pawn interest or fees
+              Puwedeng ibawas sa interest: {formatPesoExact(discountPeso)} (estimate)
             </p>
           </div>
 
-          <p className="text-[11px] text-[#C5E1FA]">
-            Cached on device &amp; NTAG213 • Live sync enabled
+          <p className="text-[12px] text-[#C5E1FA]">
+            Sample card number: {card.maskedNumber}
           </p>
         </section>
 
-        {/* Live Branch Queue Card (Figma 1:195) */}
-        <section className="rounded-[20px] bg-white px-[18px] py-[14px]">
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-semibold tracking-[0.5px] text-[#8E8E93]">
-              LIVE BRANCH QUEUE (DEMO)
+        {/* Live Branch Queue Card */}
+        <section className="rounded-[22px] bg-white px-5 py-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[12px] font-semibold text-[#636366]">
+              Branch Queue (Demo)
             </p>
             {card.queueStatus === "serving" ? (
-              <span className="rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[11px] font-semibold text-[#1D8A4E]">
-                Now Serving — {card.counterLabel ?? "Counter 2"}
+              <span className="rounded-full bg-[#E8F5E9] px-2.5 py-0.5 text-[12px] font-semibold text-[#1D8A4E]">
+                Now Serving: {card.counterLabel ?? "Counter 2"}
               </span>
             ) : (
-              <span className="rounded-full bg-[#EDF5FC] px-2.5 py-0.5 text-[11px] font-semibold text-[#0B63B2]">
+              <span className="rounded-full bg-[#EDF5FC] px-2.5 py-0.5 text-[12px] font-semibold text-[#0B63B2]">
                 Est. {card.estimatedWaitMins} min wait
               </span>
             )}
           </div>
-          <p className="mt-1.5 text-[20px] font-bold tracking-[-0.4px] text-[#1C1C1E] tabular-nums">
-            Queue #{card.queueNumber} • {card.slotTime} Slot
+          <p className="mt-1.5 text-[19px] font-bold text-[#1C1C1E] tabular-nums">
+            Queue #{card.queueNumber} ({card.slotTime})
           </p>
-          <p className="mt-1 text-[12px] text-[#636366]">
-            Cebuana Lhuillier — {card.branchName} • Pass LHUI-7K4M
+          <p className="mt-1 text-[13px] text-[#636366]">
+            {card.branchName} • Pass LHUI-7K4M
           </p>
         </section>
 
-        {/* Primary CTA (Figma 1:202) */}
+        {/* Primary CTA */}
         <button
           type="button"
           onClick={handleApplyToRedemption}
-          className="w-full rounded-[16px] bg-[#0B63B2] px-5 py-4 text-center text-[15px] font-semibold text-white transition active:scale-[0.99] active:opacity-90 tabular-nums"
+          className="min-h-[52px] w-full rounded-[16px] bg-[#0B63B2] px-5 text-center text-[15px] font-semibold text-white transition active:scale-[0.99] tabular-nums"
         >
-          Gamitin sa Tubos (−{formatPesoExact(discountPeso)})
+          Gamitin sa Tubos (-{formatPesoExact(discountPeso)})
         </button>
 
-        {/* Recent Activity List (Figma 1:204) */}
-        <section className="rounded-[20px] bg-white px-[18px] py-1.5">
+        {/* Recent Activity List */}
+        <section className="rounded-[22px] bg-white px-5 py-2">
           <ul className="divide-y divide-[#E5E5EA]">
             {card.recentActivity.slice(0, 3).map((item) => (
               <li
@@ -422,7 +438,7 @@ export function NfcCardClient({ cardId }: NfcCardClientProps) {
                   <p className="text-[14px] font-medium text-[#1C1C1E]">
                     {item.title}
                   </p>
-                  <p className="text-[12px] text-[#8E8E93]">{item.date}</p>
+                  <p className="text-[12px] text-[#636366]">{item.date}</p>
                 </div>
                 {item.pointsDelta !== 0 ? (
                   <span className="text-[14px] font-semibold text-[#1D8A4E] tabular-nums">
@@ -438,8 +454,8 @@ export function NfcCardClient({ cardId }: NfcCardClientProps) {
           </ul>
         </section>
 
-        <p className="text-center text-[11px] text-[#8E8E93]">
-          Estimate only — pawn ticket ang opisyal na basehan.
+        <p className="text-center text-[12px] text-[#636366]">
+          Estimate lang ang mga numero. Ang pawn ticket ang opisyal na basehan.
         </p>
       </div>
     </main>
