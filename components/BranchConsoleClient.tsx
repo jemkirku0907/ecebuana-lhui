@@ -618,10 +618,10 @@ export function BranchConsoleClient() {
             </div>
           </div>
 
-          {/* Window / Category Switcher Bar */}
+          {/* Window / Category Switcher Bar — 2x2 grid on mobile, inline flex on desktop */}
           <nav
             aria-label="Console Sections"
-            className="mt-3 flex gap-1.5 overflow-x-auto pb-0.5"
+            className="mt-3 grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap"
           >
             {navTabs.map((tab) => {
               const Icon = tab.icon;
@@ -917,9 +917,7 @@ export function BranchConsoleClient() {
                       type="button"
                       onClick={() => {
                         setLookupInput(row.passCode);
-                        if (row.passCode === MARITES_TICKET.passCode) {
-                          loadPass(row.passCode);
-                        }
+                        void loadPass(row.passCode);
                         setActiveTab("desk");
                       }}
                       className={`flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-[#F2F2F7] ${
@@ -1016,9 +1014,9 @@ export function BranchConsoleClient() {
                   </p>
                   <TrendingDown className="h-4 w-4 text-[#1D8A4E]" />
                 </div>
-                <p className="mt-2 text-3xl font-bold text-[#1D8A4E] tabular-nums">
+                <p className="mt-2 whitespace-nowrap text-2xl font-bold text-[#1D8A4E] sm:text-3xl tabular-nums">
                   68%{" "}
-                  <span className="text-base font-medium text-[#8E8E93]">
+                  <span className="text-sm font-medium text-[#8E8E93] sm:text-base">
                     / 32%
                   </span>
                 </p>
@@ -1055,7 +1053,7 @@ export function BranchConsoleClient() {
                     Unredeemed Inventory Trend
                   </h2>
                 </div>
-                <span className="rounded-full bg-[#F2F2F7] px-2.5 py-0.5 text-[11px] font-semibold uppercase text-[#636366]">
+                <span className="shrink-0 whitespace-nowrap rounded-full bg-[#F2F2F7] px-2.5 py-0.5 text-[11px] font-semibold uppercase text-[#636366]">
                   Mock Data
                 </span>
               </div>

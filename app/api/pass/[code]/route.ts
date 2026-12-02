@@ -35,6 +35,14 @@ const PassUpdateSchema = z
     slotTime: z.string().max(40).optional(),
     queueNumber: z.string().max(24).optional(),
     microSavingsEnrolled: z.boolean().optional(),
+    id: z.string().max(64).optional(),
+    pawnDate: z.string().max(40).optional(),
+    graceEndLabel: z.string().max(40).optional(),
+    status: z.enum(["active", "redeemed"]).optional(),
+    verifiedTicket: z.boolean().optional(),
+    skippedDays: z.number().int().min(0).max(365).optional(),
+    customContribution: z.number().min(0).max(1_000_000).optional(),
+    contributionCadence: z.enum(["daily", "weekly"]).optional(),
   })
   .strict();
 

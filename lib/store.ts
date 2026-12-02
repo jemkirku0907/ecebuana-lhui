@@ -1,6 +1,6 @@
 import {
+  DEMO_PASS_DIRECTORY,
   INITIAL_CARD_STATE,
-  MARITES_TICKET,
   type CardState,
   type PawnTicketDemo,
 } from "./demoData";
@@ -17,7 +17,7 @@ globalThis.__LHUI_CARDS__ = memoryCards;
 
 const memoryPasses =
   globalThis.__LHUI_PASSES__ ??
-  new Map<string, PawnTicketDemo>([[MARITES_TICKET.passCode, MARITES_TICKET]]);
+  new Map<string, PawnTicketDemo>(Object.entries(DEMO_PASS_DIRECTORY));
 globalThis.__LHUI_PASSES__ = memoryPasses;
 
 function hasUpstash(): boolean {
@@ -113,9 +113,10 @@ export async function getPassState(code: string): Promise<PawnTicketDemo | null>
   const existing = memoryPasses.get(normalized);
   if (existing) return existing;
 
-  if (normalized === MARITES_TICKET.passCode) {
-    memoryPasses.set(normalized, MARITES_TICKET);
-    return MARITES_TICKET;
+  if (DEMO_PASS_DIRECTORY[normalized]) {
+    const seeded = DEMO_PASS_DIRECTORY[normalized];
+    memoryPasses.set(normalized, seeded);
+    return seeded;
   }
 
   return null;

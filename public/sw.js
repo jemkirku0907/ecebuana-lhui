@@ -1,6 +1,10 @@
-const CACHE_NAME = "ecebuana-lhui-v1";
+const CACHE_NAME = "ecebuana-lhui-v2";
 const PRECACHE_URLS = [
   "/",
+  "/app",
+  "/branches",
+  "/settings",
+  "/tools",
   "/card/24K-8841",
   "/branch",
   "/manifest.json",
@@ -40,7 +44,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first for HTML/navigation, falling back to cache (ignoring query params for /card/[id])
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)
@@ -60,7 +63,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache-first for static assets
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;

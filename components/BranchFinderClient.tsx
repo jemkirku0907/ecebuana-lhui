@@ -131,7 +131,7 @@ export function BranchFinderClient() {
         : "Hanapin ang Branch";
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-[390px] bg-[#F4F6F9] pb-12">
+    <main className="mx-auto min-h-screen w-full max-w-[390px] bg-[#F4F6F9] pb-24">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white px-4 py-3.5">
         <div className="flex items-center justify-between">
           <Link

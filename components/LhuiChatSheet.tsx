@@ -578,17 +578,17 @@ export function LhuiChatPanel({
           maxLength={500}
           placeholder={
             pendingImage
-              ? "Add note or tap Send to estimate..."
+              ? "Add note or tap Send..."
               : mode === "staff"
-                ? "Magtanong para sa teller script..."
-                : "Magtanong o mag-upload ng item photo..."
+                ? "Magtanong ng script..."
+                : "Magtanong kay Lhui..."
           }
-          className="min-h-[48px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 outline-none focus:border-[#0B5ED7] focus:bg-white"
+          className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 outline-none focus:border-[#0B5ED7] focus:bg-white"
         />
         <button
           type="submit"
           disabled={loading || (!input.trim() && !pendingImage)}
-          className="inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-xl bg-[#0B5ED7] px-4 text-sm font-semibold text-white hover:bg-[#003876] disabled:bg-slate-300"
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl bg-[#0B5ED7] px-3.5 text-sm font-semibold text-white hover:bg-[#003876] disabled:bg-slate-300"
         >
           <Send className="h-4 w-4" />
           <span>Send</span>
@@ -603,20 +603,28 @@ function LhuiChatDockInner() {
   const [open, setOpen] = useState(false);
   const touchStartY = useRef<number | null>(null);
 
-  // Staff console (/branch) mounts its own staff-mode copilot panel
-  if (pathname.startsWith("/branch") && !pathname.startsWith("/branches")) {
+  // Staff console (/branch) mounts its own staff-mode copilot panel,
+  // and /card/[cardId] stays uncluttered so the PIN keypad is never obstructed.
+  if (
+    (pathname.startsWith("/branch") && !pathname.startsWith("/branches")) ||
+    pathname.startsWith("/card")
+  ) {
     return null;
   }
+
+  const bottomOffsetClass = pathname.startsWith("/app")
+    ? "bottom-[82px]"
+    : "bottom-4";
 
   return (
     <>
       {!open && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-40">
+        <div className={`pointer-events-none fixed inset-x-0 ${bottomOffsetClass} z-40`}>
           <div className="mx-auto flex w-full max-w-[390px] justify-end px-4">
             <button
               type="button"
               onClick={() => setOpen(true)}
-              className="pointer-events-auto inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[#003876] px-4 text-sm font-bold text-white shadow-lg transition hover:bg-[#0B5ED7]"
+              className="pointer-events-auto inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#003876] px-3.5 text-xs font-bold text-white shadow-lg transition hover:bg-[#0B5ED7]"
             >
               <MessageCircle className="h-4 w-4" />
               <span>Tanungin si Lhui</span>

@@ -165,7 +165,7 @@ export function LandingClient() {
   const whyIcons = [ShieldCheck, Wallet, Clock];
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-[390px] bg-[#F4F6F9] px-5 pb-12 pt-5">
+    <main className="mx-auto min-h-screen w-full max-w-[390px] bg-[#F4F6F9] px-5 pb-24 pt-5">
       {/* Top Bar */}
       <header className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">

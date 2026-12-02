@@ -743,13 +743,13 @@ export function CustomerPwaClient() {
                       {item.itemCategory} • {item.dueDateLabel}
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                         isUrgent
                           ? "bg-red-50 text-red-700"
                           : "bg-amber-50 text-amber-700"
                       }`}
                     >
-                      <Clock className="h-3 w-3" />
+                      <Clock className="h-3 w-3 shrink-0" />
                       {item.daysLeft}d left
                     </span>
                   </div>
