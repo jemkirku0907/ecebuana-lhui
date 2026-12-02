@@ -1209,105 +1209,74 @@ export function CustomerPwaClient() {
           </div>
         </header>
 
-        <div className="flex-1 space-y-3 px-4 py-3">
-          {/* Synced Net Cost & Remaining Balance Bridge */}
+        <div className="flex-1 space-y-3 px-4 py-3 pb-20">
+          {/* Simplified Hero True Cost Card */}
           <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                 {locale === "ceb"
-                  ? "LUKATON KARON (NET)"
+                  ? "KUWANG PARA LUKATON"
                   : locale === "en"
-                    ? "NET REDEMPTION TOTAL"
-                    : "TUBUSIN NGAYON (NET)"}
+                    ? "REMAINING TO REDEEM"
+                    : "KULANG PARA TUBUSIN"}
               </span>
               <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-[#0B5ED7] tabular-nums">
-                Est. Value ₱7.5k–₱8.5k
+                {ticket.itemName}
               </span>
             </div>
 
             <div className="mt-1 flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-slate-900 tabular-nums">
-                {formatPeso(costs.redeemToday)}
+              <span className="text-3xl font-bold tracking-tight text-[#003876] tabular-nums">
+                {formatPeso(progress.remainingAmount)}
               </span>
-              <span className="text-xs text-slate-500">{ticket.itemName}</span>
+              <span className="text-xs font-medium text-slate-500 tabular-nums">
+                Est. ₱7.5k–₱8.5k
+              </span>
             </div>
 
-            <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
-              {formatPeso(costs.principal)} principal +{" "}
-              {formatPeso(costs.monthlyInterest * 2)} interest +{" "}
-              {formatPeso(costs.mailingFee)} mail{" "}
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-2.5 text-xs text-slate-600 tabular-nums">
+              <span>
+                Net: <strong className="text-slate-900">{formatPeso(costs.redeemToday)}</strong>
+              </span>
+              <span className="text-emerald-700 font-medium">
+                Ipon: –{formatPeso(progress.savedAmount)}
+              </span>
               {apply24kDiscount && (
-                <span className="font-semibold text-emerald-700">
-                  – {formatPeso(costs.pointsDiscount)} (24K Pts)
+                <span className="text-emerald-700 font-medium">
+                  24K: –{formatPeso(costs.pointsDiscount)}
                 </span>
               )}
-            </p>
-
-            {/* Synced Bridge to ₱3,868 */}
-            <div className="mt-3 space-y-1 border-t border-slate-100 pt-2.5 text-xs tabular-nums">
-              <div className="flex justify-between font-medium text-emerald-700">
-                <span>
-                  {locale === "ceb"
-                    ? "Iban sa Natigom nga Ipon"
-                    : locale === "en"
-                      ? "Less Saved Tubos Ipon"
-                      : "Less Tubos Ipon Saved"}
-                </span>
-                <span>– {formatPeso(progress.savedAmount)}</span>
-              </div>
-              <div className="flex justify-between text-sm font-bold text-[#003876]">
-                <span>
-                  {locale === "ceb"
-                    ? "Kuwang na lang karon"
-                    : locale === "en"
-                      ? "Remaining Balance Today"
-                      : "Kulang na lang ngayon"}
-                </span>
-                <span>{formatPeso(progress.remainingAmount)}</span>
-              </div>
             </div>
 
-            <div className="mt-3 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-[11px] font-semibold text-red-700 tabular-nums">
+            <div className="mt-3 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 tabular-nums">
               {locale === "ceb"
-                ? `I-renew Karon: ${formatPeso(costs.renewToday)} (Interest + fees • Utang ${formatPeso(costs.principal)} gihapon)`
+                ? `Renew karon: ${formatPeso(costs.renewToday)} (utang ${formatPeso(costs.principal)} gihapon)`
                 : locale === "en"
-                  ? `Renew Today: ${formatPeso(costs.renewToday)} (Interest + fees • Principal still ${formatPeso(costs.principal)})`
-                  : `I-renew Ngayon: ${formatPeso(costs.renewToday)} (Interest + fees • Utang ${formatPeso(costs.principal)} pa rin)`}
+                  ? `Renew today: ${formatPeso(costs.renewToday)} (principal still ${formatPeso(costs.principal)})`
+                  : `Renew ngayon: ${formatPeso(costs.renewToday)} (utang ${formatPeso(costs.principal)} pa rin)`}
             </div>
           </section>
 
-          {/* Renewal Trap Meter */}
+          {/* Compact Renewal Trap Summary */}
           <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-            <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold">
+            <div className="flex items-center justify-between text-[11px] font-bold">
               <span className="uppercase tracking-wider text-slate-400">
-                RENEWAL TRAP METER
+                RENEWAL TRAP
               </span>
               <span className="text-red-600 tabular-nums">
-                {ticket.renewals} Renewals Paid
+                {ticket.renewals}x Paid • {formatPeso(costs.paidSoFarOnRenewals)}
               </span>
             </div>
-            <p className="text-sm font-bold leading-snug text-slate-900">
+            <p className="mt-1 text-xs leading-relaxed text-slate-600">
               {interpolate(t.renewalTrapCaption, {
                 paid: formatPeso(costs.paidSoFarOnRenewals),
                 principal: formatPeso(costs.principal),
               })}
             </p>
-            <div className="mt-3 space-y-2 text-xs">
-              {costs.renewalTrapSteps.map((step) => {
+            <div className="mt-2.5 space-y-1.5 text-xs">
+              {costs.renewalTrapSteps.slice(1).map((step) => {
                 const isNow = step.renewalCount === ticket.renewals;
                 const widthPct = Math.round((step.cumulativeFees / trapMax) * 100);
-                const color =
-                  step.renewalCount === 1
-                    ? "bg-amber-500"
-                    : step.renewalCount === 2
-                      ? "bg-red-500"
-                      : "bg-red-800";
-                const label =
-                  step.renewalCount === 1
-                    ? "1st Renew"
-                    : step.renewalCount === 2
-                      ? "2nd (Now)"
-                      : "3rd Renew";
                 return (
                   <div key={step.renewalCount} className="flex items-center gap-2">
                     <span
@@ -1315,11 +1284,13 @@ export function CustomerPwaClient() {
                         isNow ? "font-bold text-slate-900" : "text-slate-500"
                       }`}
                     >
-                      {label}
+                      {step.renewalCount === 2 ? "Now (2nd)" : "3rd Renew"}
                     </span>
                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
                       <div
-                        className={`h-full rounded-full ${color}`}
+                        className={`h-full rounded-full ${
+                          isNow ? "bg-red-500" : "bg-red-800"
+                        }`}
                         style={{ width: `${widthPct}%` }}
                       />
                     </div>
@@ -1335,58 +1306,67 @@ export function CustomerPwaClient() {
               })}
             </div>
           </section>
-          {/* Maturity & 90-Day Grace Period Timeline + Simple Glossary */}
-          <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                MATURITY &amp; PD 114 GRACE TIMELINE
-              </span>
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                PD 114 Protected
-              </span>
-            </div>
-            <div className="mt-3 grid grid-cols-3 gap-2 text-center text-[11px]">
-              <div className="rounded-xl bg-slate-50 p-2">
-                <p className="font-bold text-slate-900">Pawn Date</p>
-                <p className="text-slate-500">Sep 20</p>
-              </div>
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-2">
-                <p className="font-bold text-amber-900">30d Maturity</p>
-                <p className="text-amber-800">{ticket.dueDateLabel}</p>
-              </div>
-              <div className="rounded-xl bg-blue-50 p-2">
-                <p className="font-bold text-[#003876]">+90d Grace</p>
-                <p className="text-[#0B5ED7]">Mar 20</p>
-              </div>
-            </div>
 
+          {/* Collapsible Maturity, PD 114 Grace & Simple Terms */}
+          <section className="rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-xs">
             <button
               type="button"
               onClick={() => setShowGlossary((p) => !p)}
-              className="mt-3 flex w-full items-center justify-between border-t border-slate-100 pt-2.5 text-xs font-semibold text-[#0B5ED7]"
+              className="flex w-full items-center justify-between text-left"
             >
-              <span>Simple Explanation of Terms</span>
+              <div>
+                <p className="text-xs font-bold text-slate-900">
+                  Maturity ({ticket.dueDateLabel}) &amp; PD 114 Grace
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Tap for full breakdown, +90d grace, and simple terms
+                </p>
+              </div>
               <ChevronRight
-                className={`h-4 w-4 transition-transform ${
+                className={`h-4 w-4 shrink-0 text-[#0B5ED7] transition-transform ${
                   showGlossary ? "rotate-90" : ""
                 }`}
               />
             </button>
 
             {showGlossary && (
-              <div className="mt-2 space-y-1.5 text-xs text-slate-600">
-                <p>
-                  <strong>Principal:</strong> Ang aktwal na halagang hiniram mo.
+              <div className="mt-3 space-y-2.5 border-t border-slate-100 pt-3">
+                <p className="text-[11px] text-slate-500 tabular-nums">
+                  {formatPeso(costs.principal)} principal +{" "}
+                  {formatPeso(costs.monthlyInterest * 2)} interest +{" "}
+                  {formatPeso(costs.mailingFee)} mail
+                  {apply24kDiscount
+                    ? ` – ${formatPeso(costs.pointsDiscount)} (24K Pts)`
+                    : ""}
                 </p>
+                <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
+                  <div className="rounded-xl bg-slate-50 p-2">
+                    <p className="font-bold text-slate-900">Pawn Date</p>
+                    <p className="text-slate-500">Sep 20</p>
+                  </div>
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-2">
+                    <p className="font-bold text-amber-900">30d Maturity</p>
+                    <p className="text-amber-800">{ticket.dueDateLabel}</p>
+                  </div>
+                  <div className="rounded-xl bg-blue-50 p-2">
+                    <p className="font-bold text-[#003876]">+90d Grace</p>
+                    <p className="text-[#0B5ED7]">Mar 20</p>
+                  </div>
+                </div>
+                <div className="space-y-1.5 text-xs text-slate-600">
+                  <p>
+                    <strong>Principal:</strong> Ang aktwal na halagang hiniram mo.
+                  </p>
                 <p>
                   <strong>Renewal:</strong> Bayad sa interes at fees lang; hindi
                   nababawasan ang principal.
                 </p>
-                <p>
-                  <strong>90-Day Grace Period (PD 114):</strong> Palugit bago
-                  ang auction. Kung ma-auction, burado na ang utang (walang
-                  habol).
-                </p>
+                  <p>
+                    <strong>90-Day Grace Period (PD 114):</strong> Palugit bago
+                    ang auction. Kung ma-auction, burado na ang utang (walang
+                    habol).
+                  </p>
+                </div>
               </div>
             )}
           </section>
@@ -1395,8 +1375,7 @@ export function CustomerPwaClient() {
         {/* Sticky Bottom CTA + Regulatory Note */}
         <footer className="sticky bottom-0 shrink-0 border-t border-slate-200 bg-white/95 px-4 pb-4 pt-2.5 backdrop-blur">
           <p className="mb-2 text-center text-[10px] text-slate-400">
-            Estimate only — pawn ticket ang opisyal na basehan. Regulated under PD
-            114 &amp; BSP.
+            Estimate only. Pawn ticket ang opisyal na basehan (PD 114 &amp; BSP).
           </p>
           <button
             type="button"
@@ -1796,7 +1775,7 @@ export function CustomerPwaClient() {
      ========================================================================= */
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col bg-[#F4F6F9]">
-      <header className="shrink-0 border-b border-slate-100 bg-white">
+      <header className="sticky top-0 z-20 shrink-0 border-b border-slate-100 bg-white">
         <div className="flex items-center justify-between px-4 pb-2.5 pt-4">
           <button
             type="button"
@@ -1817,7 +1796,7 @@ export function CustomerPwaClient() {
         </div>
       </header>
 
-      <div className="flex-1 space-y-3 px-4 py-3 pb-10">
+      <div className="flex-1 space-y-3 px-4 py-3 pb-24">
         {/* QR Redemption Pass */}
         <section className="rounded-2xl border border-slate-200/80 bg-white p-4 text-center shadow-xs">
           <div className="mb-2.5 flex items-center justify-between">

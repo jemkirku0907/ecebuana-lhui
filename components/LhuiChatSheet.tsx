@@ -724,10 +724,11 @@ function LhuiChatDockInner() {
             <button
               type="button"
               onClick={() => setOpen(true)}
-              className="pointer-events-auto inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#0B3D75] pl-1.5 pr-4 text-xs font-bold text-white shadow-lg ring-1 ring-white/20 transition hover:bg-[#0B5ED7]"
+              aria-label="Tanungin si Lhui"
+              title="Tanungin si Lhui"
+              className="pointer-events-auto inline-flex h-[54px] w-[54px] items-center justify-center rounded-full bg-white p-0.5 shadow-[0_10px_24px_-4px_rgba(11,61,117,0.42)] ring-2 ring-[#0B3D75] transition hover:scale-105 active:scale-95"
             >
-              <LhuiMascotFace size={34} className="bg-white ring-2 ring-white/80" />
-              <span>Tanungin si Lhui</span>
+              <LhuiMascotFace size={48} className="animate-lhui-bob ring-0" />
             </button>
           </div>
         </div>
