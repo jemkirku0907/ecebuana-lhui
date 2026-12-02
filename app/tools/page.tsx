@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { ToolsHubClient } from "@/components/ToolsHubClient";
-
+import { AppLockGate } from "@/components/AppLockGate";
 export default function ToolsPage() {
   return (
     <Suspense
@@ -10,7 +10,9 @@ export default function ToolsPage() {
         </div>
       }
     >
-      <ToolsHubClient />
+      <AppLockGate>
+        <ToolsHubClient />
+      </AppLockGate>
     </Suspense>
   );
 }

@@ -898,6 +898,9 @@ function LhuiChatDockInner() {
   // staff console (/branch has its own staff copilot), and NFC card PIN pad (/card/*).
   if (
     pathname === "/" ||
+    pathname === "/login" ||
+    pathname === "/terms" ||
+    pathname === "/privacy" ||
     (pathname.startsWith("/branch") && !pathname.startsWith("/branches")) ||
     pathname.startsWith("/card")
   ) {

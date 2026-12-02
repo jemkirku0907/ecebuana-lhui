@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Bell,
   CheckCircle2,
@@ -23,6 +24,7 @@ import { usePreferences, type NotificationChannel } from "@/lib/preferences";
 import type { SupportedLocale } from "@/lib/demoData";
 import { getBranchById } from "@/lib/branches";
 import { apiUrl } from "@/lib/basePath";
+import { logOut } from "@/lib/auth";
 
 const ACCOUNT_STORAGE_KEY = "lhui.account.v1";
 
@@ -39,6 +41,7 @@ const DEFAULT_ACCOUNT: AccountProfile = {
 };
 
 export function SettingsClient() {
+  const router = useRouter();
   const {
     lang,
     textSize,
@@ -251,13 +254,17 @@ export function SettingsClient() {
               >
                 {lang === "en" ? "Save Account" : "I-save"}
               </button>
-              <Link
-                href="/"
+              <button
+                type="button"
+                onClick={() => {
+                  logOut();
+                  router.replace("/login");
+                }}
                 className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 text-xs font-bold text-red-700 transition hover:bg-red-100"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span>Log Out</span>
-              </Link>
+              </button>
             </div>
 
             {accountSaved && (
@@ -554,6 +561,14 @@ export function SettingsClient() {
             lang sa browser mo (localStorage). Walang totoong card number,
             valid ID, o lokasyon na sine-save sa server.
           </p>
+          <div className="mt-2.5 flex gap-4 text-xs font-semibold">
+            <Link href="/terms" className="text-[#0B5ED7] hover:underline">
+              Terms and Conditions
+            </Link>
+            <Link href="/privacy" className="text-[#0B5ED7] hover:underline">
+              Privacy Policy
+            </Link>
+          </div>
         </section>
 
         {/* Tungkol sa app */}

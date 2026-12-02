@@ -1,5 +1,9 @@
 import { SettingsClient } from "@/components/SettingsClient";
-
+import { AppLockGate } from "@/components/AppLockGate";
 export default function SettingsPage() {
-  return <SettingsClient />;
+  return (
+    <AppLockGate>
+      <SettingsClient />
+    </AppLockGate>
+  );
 }

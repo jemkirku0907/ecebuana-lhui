@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { CustomerPwaClient } from "@/components/CustomerPwaClient";
-
+import { AppLockGate } from "@/components/AppLockGate";
 export default function AppPage() {
   return (
     <Suspense
@@ -10,7 +10,9 @@ export default function AppPage() {
         </div>
       }
     >
-      <CustomerPwaClient />
+      <AppLockGate>
+        <CustomerPwaClient />
+      </AppLockGate>
     </Suspense>
   );
 }

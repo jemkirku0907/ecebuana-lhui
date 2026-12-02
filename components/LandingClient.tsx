@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { usePreferences } from "@/lib/preferences";
 import { AnimatedLhuiMascot } from "@/components/AnimatedLhuiMascot";
+import { LegalLinks } from "@/components/LegalLinks";
 import type { SupportedLocale } from "@/lib/demoData";
 
 type OnboardingStep = 0 | 1 | 2;
@@ -39,7 +40,6 @@ const ONBOARDING_COPY = {
       },
     ],
     ctaSetup: "Set Up Preferences",
-    ticketHint: "Already have a pawn ticket? You can link it anytime.",
     setupTitle: "I-set Up ang eLhui",
     setupSubtitle: "Piliin ang language at paalala na swak sa'yo.",
     langSection: "LANGUAGE NG APP",
@@ -52,8 +52,6 @@ const ONBOARDING_COPY = {
     branches: "Branches",
     staff: "Para sa staff",
     resetDemo: "Reset demo",
-    disclaimer:
-      "Hackathon concept, not an official Cebuana Lhuillier product. Estimates only; pawn ticket is official.",
   },
   en: {
     brandSubtitle: "Sangla na Walang Pinsala",
@@ -79,7 +77,6 @@ const ONBOARDING_COPY = {
       },
     ],
     ctaSetup: "Set Up Preferences",
-    ticketHint: "Already have a pawn ticket? You can link it anytime.",
     setupTitle: "Set Up eLhui",
     setupSubtitle: "Choose the language and reminders that fit you.",
     langSection: "APP LANGUAGE",
@@ -92,8 +89,6 @@ const ONBOARDING_COPY = {
     branches: "Branches",
     staff: "For staff",
     resetDemo: "Reset demo",
-    disclaimer:
-      "Hackathon concept, not an official Cebuana Lhuillier product. Estimates only; pawn ticket is official.",
   },
   ceb: {
     brandSubtitle: "Sangla na Walang Pinsala",
@@ -119,7 +114,6 @@ const ONBOARDING_COPY = {
       },
     ],
     ctaSetup: "I-set Up ang Preferences",
-    ticketHint: "Naa na kay pawn ticket? Mahimo nimo i-link bisan kanus-a.",
     setupTitle: "I-set Up ang eLhui",
     setupSubtitle: "Pilia ang pinulongan ug pahinumdom nga haom nimo.",
     langSection: "PINULONGAN SA APP",
@@ -132,8 +126,6 @@ const ONBOARDING_COPY = {
     branches: "Branches",
     staff: "Para sa staff",
     resetDemo: "Reset demo",
-    disclaimer:
-      "Hackathon concept, not an official Cebuana Lhuillier product. Estimates only; pawn ticket is official.",
   },
 } as const;
 
@@ -428,15 +420,12 @@ export function LandingClient() {
               <span>{c.ctaSetup}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
-            <p className="text-center text-[12px] leading-[16px] text-[#8c9eb2]">
-              {c.ticketHint}
-            </p>
           </>
         )}
 
         {step === 2 && (
           <Link
-            href="/app"
+            href="/login"
             className="flex h-[50px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#0b3d75] text-[14px] font-semibold text-white shadow-sm transition hover:bg-[#0B5ED7]"
           >
             <span>{c.ctaFinish}</span>
@@ -475,9 +464,7 @@ export function LandingClient() {
           )}
         </div>
 
-        <p className="max-w-[310px] text-center text-[10.5px] leading-[14px] text-[#8c9eb2]">
-          {c.disclaimer}
-        </p>
+        <LegalLinks className="max-w-[310px]" />
       </footer>
     </main>
   );
