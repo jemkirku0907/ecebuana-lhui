@@ -10,6 +10,7 @@ import {
   CreditCard,
   Info,
   Languages,
+  LogOut,
   MapPin,
   RotateCcw,
   ShieldCheck,
@@ -243,12 +244,21 @@ export function SettingsClient() {
               </div>
             </div>
 
-            <button
-              type="submit"
-              className="min-h-[44px] w-full rounded-xl bg-[#0B5ED7] text-xs font-bold text-white shadow-xs transition hover:bg-[#003876]"
-            >
-              {lang === "en" ? "Save Account Settings" : "I-save ang Account"}
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="submit"
+                className="min-h-[44px] w-full rounded-xl bg-[#0B5ED7] text-xs font-bold text-white shadow-xs transition hover:bg-[#003876]"
+              >
+                {lang === "en" ? "Save Account" : "I-save"}
+              </button>
+              <Link
+                href="/"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 text-xs font-bold text-red-700 transition hover:bg-red-100"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Log Out</span>
+              </Link>
+            </div>
 
             {accountSaved && (
               <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
