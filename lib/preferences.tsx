@@ -243,6 +243,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem("lhui.portfolio.v1");
       localStorage.removeItem("lhui.transactions.v1");
       localStorage.removeItem("lhui.goals.v1");
+      localStorage.removeItem("lhui.account.v1");
       sessionStorage.removeItem("lhui.chat.customer");
       sessionStorage.removeItem("lhui.chat.staff");
       window.dispatchEvent(new CustomEvent("lhui:reset"));

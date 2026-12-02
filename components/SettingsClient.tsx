@@ -1,23 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Bell,
   CheckCircle2,
   ChevronLeft,
   Contrast,
+  CreditCard,
   Info,
   Languages,
+  MapPin,
   RotateCcw,
   ShieldCheck,
   Type,
+  User,
   Volume2,
   FlaskConical,
 } from "lucide-react";
 import { usePreferences, type NotificationChannel } from "@/lib/preferences";
 import type { SupportedLocale } from "@/lib/demoData";
+import { getBranchById } from "@/lib/branches";
 import { apiUrl } from "@/lib/basePath";
+
+const ACCOUNT_STORAGE_KEY = "lhui.account.v1";
+
+interface AccountProfile {
+  fullName: string;
+  mobile: string;
+  email: string;
+}
+
+const DEFAULT_ACCOUNT: AccountProfile = {
+  fullName: "Marites Santos",
+  mobile: "0917 555 0142",
+  email: "marites.santos@demo.elhui.ph",
+};
 
 export function SettingsClient() {
   const {
@@ -31,6 +49,7 @@ export function SettingsClient() {
     notifyBranchUpdates,
     voiceEnabled,
     demoMode,
+    selectedBranchId,
     speechSupported,
     setLang,
     setTextSize,
@@ -45,11 +64,43 @@ export function SettingsClient() {
     resetAllLocalDemoData,
   } = usePreferences();
 
+  const [account, setAccount] = useState<AccountProfile>(DEFAULT_ACCOUNT);
+  const [accountSaved, setAccountSaved] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetDone, setResetDone] = useState(false);
 
+  const selectedBranch = getBranchById(selectedBranchId);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(ACCOUNT_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<AccountProfile>;
+        setAccount({
+          fullName: parsed.fullName || DEFAULT_ACCOUNT.fullName,
+          mobile: parsed.mobile || DEFAULT_ACCOUNT.mobile,
+          email: parsed.email || DEFAULT_ACCOUNT.email,
+        });
+      }
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const handleSaveAccount = (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      localStorage.setItem(ACCOUNT_STORAGE_KEY, JSON.stringify(account));
+    } catch {
+      // Ignore
+    }
+    setAccountSaved(true);
+    setTimeout(() => setAccountSaved(false), 2500);
+  };
+
   const handleConfirmReset = async () => {
     resetAllLocalDemoData();
+    setAccount(DEFAULT_ACCOUNT);
     setConfirmReset(false);
     setResetDone(true);
     try {
@@ -106,6 +157,111 @@ export function SettingsClient() {
             <span>Na-reset na ang demo data.</span>
           </div>
         )}
+
+        {/* Account Settings */}
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+              <User className="h-4 w-4 text-[#0B5ED7]" />
+              <span>Account Settings</span>
+            </div>
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+              Demo Profile
+            </span>
+          </div>
+
+          <form onSubmit={handleSaveAccount} className="mt-3 space-y-2.5">
+            <div>
+              <label className="text-[11px] font-semibold text-slate-500">
+                Full Name
+              </label>
+              <input
+                type="text"
+                required
+                value={account.fullName}
+                onChange={(e) =>
+                  setAccount((prev) => ({ ...prev, fullName: e.target.value }))
+                }
+                className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500">
+                  Mobile Number (SMS)
+                </label>
+                <input
+                  type="tel"
+                  required
+                  value={account.mobile}
+                  onChange={(e) =>
+                    setAccount((prev) => ({ ...prev, mobile: e.target.value }))
+                  }
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500">
+                  Email (Optional)
+                </label>
+                <input
+                  type="email"
+                  value={account.email}
+                  onChange={(e) =>
+                    setAccount((prev) => ({ ...prev, email: e.target.value }))
+                  }
+                  className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2 border-t border-slate-100 pt-2.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-slate-600">
+                  <CreditCard className="h-3.5 w-3.5 text-[#0B5ED7]" />
+                  <span>24K Card: <strong className="text-slate-900">24K-8841</strong></span>
+                </span>
+                <Link
+                  href="/card/24K-8841"
+                  className="font-semibold text-[#0B5ED7] hover:underline"
+                >
+                  Open Card
+                </Link>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex min-w-0 items-center gap-1.5 text-slate-600">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-[#0B5ED7]" />
+                  <span className="truncate">{selectedBranch.name}</span>
+                </span>
+                <Link
+                  href="/branches"
+                  className="shrink-0 font-semibold text-[#0B5ED7] hover:underline"
+                >
+                  Change
+                </Link>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="min-h-[44px] w-full rounded-xl bg-[#0B5ED7] text-xs font-bold text-white shadow-xs transition hover:bg-[#003876]"
+            >
+              {lang === "en" ? "Save Account Settings" : "I-save ang Account"}
+            </button>
+
+            {accountSaved && (
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>
+                  {lang === "en"
+                    ? "Account settings saved locally (Demo)."
+                    : "Na-save na ang account settings (Demo)."}
+                </span>
+              </p>
+            )}
+          </form>
+        </section>
 
         {/* Wika / Language */}
         <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
