@@ -3,6 +3,7 @@ import "./globals.css";
 import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
 import { PreferencesProvider } from "@/lib/preferences";
 import { LhuiChatDock } from "@/components/LhuiChatSheet";
+import { QueueCallNotifier } from "@/components/QueueCallNotifier";
 
 export const metadata: Metadata = {
   title: "eLhui: Pawn to Ipon",
@@ -38,6 +39,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-[#F2F2F7] text-[#1C1C1E] antialiased selection:bg-[#0B5ED7]/15">
         <ServiceWorkerRegistrar />
         <PreferencesProvider>
+          <QueueCallNotifier />
           {children}
           <LhuiChatDock />
         </PreferencesProvider>

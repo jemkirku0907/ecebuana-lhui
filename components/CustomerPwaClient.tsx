@@ -67,6 +67,7 @@ import { usePreferences } from "@/lib/preferences";
 import { getBranchById } from "@/lib/branches";
 import { LhuiLogoMark } from "@/components/LhuiLogoMark";
 import { TurnstileGate } from "@/components/TurnstileGate";
+import { triggerDemoQueueAlert } from "@/components/QueueCallNotifier";
 
 type ScreenView = "home" | "pawn" | "send" | "truecost" | "plan" | "pass";
 type AccountTab = "wallet" | "savings";
@@ -2065,6 +2066,13 @@ export function CustomerPwaClient() {
               <span>Teller Console</span>
               <ChevronRight className="h-3.5 w-3.5" />
             </Link>
+            <button
+              type="button"
+              onClick={() => triggerDemoQueueAlert(ticket.queueNumber, "Counter 2")}
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+            >
+              <span>Test Queue Alert</span>
+            </button>
           </div>
         </section>
 

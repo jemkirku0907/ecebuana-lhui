@@ -43,6 +43,7 @@ import {
   formatPeso,
   formatPesoExact,
 } from "@/lib/cost";
+import { triggerDemoQueueAlert } from "@/components/QueueCallNotifier";
 import { buildIponPlans, calculateFundingProgress } from "@/lib/plan";
 import { evaluateDebtTrapRisk } from "@/lib/risk";
 import { runLhuiLocalFallback } from "@/lib/lhuiFallback";
@@ -343,8 +344,9 @@ export function BranchConsoleClient() {
       if (res.ok) {
         const json = (await res.json()) as { card: CardState };
         persistCardLocal(json.card);
+        triggerDemoQueueAlert(json.card.queueNumber, "Counter 2");
         setStatusBanner(
-          `Called Queue #${json.card.queueNumber} — Now Serving at Counter 2.`
+          `Called Queue #${json.card.queueNumber} — Customer notified to proceed to Counter 2.`
         );
         return;
       }
@@ -358,6 +360,7 @@ export function BranchConsoleClient() {
         lastSyncedAt: new Date().toISOString(),
       };
       persistCardLocal(updated);
+      triggerDemoQueueAlert(updated.queueNumber, "Counter 2");
       setStatusBanner(
         `Called Queue #${updated.queueNumber} — Now Serving at Counter 2.`
       );
