@@ -4,19 +4,39 @@ import { apiUrl } from "@/lib/basePath";
 
 interface AnimatedLhuiMascotProps {
   message?: string;
+  size?: "hero" | "chat";
 }
 
 export function AnimatedLhuiMascot({
   message = "Kumusta!",
+  size = "hero",
 }: AnimatedLhuiMascotProps) {
+  const isChat = size === "chat";
+
   return (
-    <div className="relative mb-2 flex h-[220px] w-[240px] items-center justify-center select-none">
+    <div
+      className={`relative flex items-center justify-center select-none ${
+        isChat ? "h-[168px] w-[200px]" : "mb-2 h-[220px] w-[240px]"
+      }`}
+    >
       {/* Soft ambient mist glow behind mascot */}
-      <div className="pointer-events-none absolute h-44 w-44 rounded-full bg-[#0b3d75]/[0.07] blur-2xl" />
+      <div
+        className={`pointer-events-none absolute rounded-full bg-[#0b3d75]/[0.07] blur-2xl ${
+          isChat ? "h-32 w-32" : "h-44 w-44"
+        }`}
+      />
 
       {/* Animated "Kumusta!" speech cloud */}
-      <div className="animate-lhui-cloud pointer-events-none absolute left-1 top-3 z-20">
-        <div className="relative rounded-2xl border border-[#c7d4e3] bg-white px-3.5 py-1.5 text-[12px] font-bold tracking-tight text-[#0b3d75] shadow-[0_6px_16px_-4px_rgba(11,61,117,0.18)]">
+      <div
+        className={`animate-lhui-cloud pointer-events-none absolute z-20 ${
+          isChat ? "left-0 top-1" : "left-1 top-3"
+        }`}
+      >
+        <div
+          className={`relative rounded-2xl border border-[#c7d4e3] bg-white font-bold tracking-tight text-[#0b3d75] shadow-[0_6px_16px_-4px_rgba(11,61,117,0.18)] ${
+            isChat ? "px-3 py-1 text-[11px]" : "px-3.5 py-1.5 text-[12px]"
+          }`}
+        >
           <span>{message}</span>
           {/* Speech tail pointing toward eagle */}
           <span
@@ -27,7 +47,11 @@ export function AnimatedLhuiMascot({
       </div>
 
       {/* Breathing / bobbing eagle mascot with synchronized 3s wink overlay */}
-      <div className="animate-lhui-bob relative h-[212px] w-[202px]">
+      <div
+        className={`animate-lhui-bob relative ${
+          isChat ? "h-[158px] w-[150px]" : "h-[212px] w-[202px]"
+        }`}
+      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={apiUrl("/mascot/lhui-mascot.png")}

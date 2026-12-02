@@ -36,6 +36,7 @@ import {
 } from "@/lib/lhuiChat";
 import { apiUrl } from "@/lib/basePath";
 import { speakWithElevenLabsOrFallback } from "@/lib/tts";
+import { AnimatedLhuiMascot } from "@/components/AnimatedLhuiMascot";
 
 function LhuiMascotFace({
   size = 34,
@@ -486,7 +487,7 @@ export function LhuiChatPanel({
       {/* Header */}
       <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
         <div className="flex items-center gap-2.5">
-          <LhuiMascotFace size={36} />
+          <LhuiMascotFace size={36} className="animate-lhui-bob" />
           <div>
             <p className="text-sm font-bold text-slate-900">
               {mode === "staff" ? "Lhui Teller Copilot" : "Tanungin si Lhui"}
@@ -518,10 +519,16 @@ export function LhuiChatPanel({
         }`}
       >
         {messages.length === 0 && (
-          <div className="rounded-2xl bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">
-            {mode === "staff"
-              ? "Pumili ng tanong sa ibaba o mag-type para makakuha ng maikling script na puwedeng basahin sa customer."
-              : "Kumusta. Puwede mo akong tanungin tungkol sa True Cost, plano ayon sa kita, o kung ano ang dadalhin sa branch."}
+          <div className="flex flex-col items-center justify-center py-2 text-center">
+            <AnimatedLhuiMascot
+              size="chat"
+              message={mode === "staff" ? "Handa na!" : "Kumusta!"}
+            />
+            <div className="mt-1 rounded-2xl bg-slate-50 px-4 py-3 text-left text-sm leading-relaxed text-slate-700 ring-1 ring-slate-200/70">
+              {mode === "staff"
+                ? "Pumili ng tanong sa ibaba o mag-type para makakuha ng maikling script na puwedeng basahin sa customer."
+                : "Kumusta. Puwede mo akong tanungin tungkol sa True Cost, plano ayon sa kita, o kung ano ang dadalhin sa branch."}
+            </div>
           </div>
         )}
 
@@ -579,7 +586,8 @@ export function LhuiChatPanel({
         ))}
 
         {loading && (
-          <div className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-100 px-4 py-3 text-xs font-medium text-slate-600">
+          <div className="inline-flex items-center gap-2 rounded-2xl bg-slate-100 px-3.5 py-2.5 text-xs font-medium text-slate-600">
+            <LhuiMascotFace size={24} className="animate-lhui-bob" />
             <span>Nag-iisip si Lhui...</span>
           </div>
         )}
