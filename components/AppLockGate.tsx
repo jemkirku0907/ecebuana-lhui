@@ -89,16 +89,21 @@ export function AppLockGate({ children }: { children: ReactNode }) {
   const c = AUTH_COPY[lang];
   const [state, setState] = useState<GateState>("checking");
   const [mobile, setMobile] = useState("");
+  const [holderName, setHolderName] = useState<string | null>(null);
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [shaking, setShaking] = useState(false);
   const busy = useRef(false);
   const attempts = usePinAttempts();
 
-  const goToLogin = useCallback(() => {
-    const next = `${pathname}${window.location.search}`;
-    router.replace(`/login?next=${encodeURIComponent(next)}`);
-  }, [pathname, router]);
+  const goToLogin = useCallback(
+    (mode?: "reset") => {
+      const next = `${pathname}${window.location.search}`;
+      const modeQuery = mode ? `mode=${mode}&` : "";
+      router.replace(`/login?${modeQuery}next=${encodeURIComponent(next)}`);
+    },
+    [pathname, router]
+  );
 
   useEffect(() => {
     const check = () => {
@@ -109,6 +114,7 @@ export function AppLockGate({ children }: { children: ReactNode }) {
         return;
       }
       setMobile(auth.mobile);
+      setHolderName(auth.fullName ?? null);
       setState(isSessionUnlocked() ? "unlocked" : "locked");
     };
     check();
@@ -165,7 +171,9 @@ export function AppLockGate({ children }: { children: ReactNode }) {
     >
       <div className="mx-auto flex min-h-full w-full max-w-[390px] flex-col items-center px-6 pb-8 pt-12">
         <LhuiLogoMark size={56} />
-        <p className="mt-4 text-[13px] font-medium text-[#63738c]">{c.welcomeBack}</p>
+        <p className="mt-4 text-[13px] font-medium text-[#63738c]">
+          {holderName ? `${c.welcomeBack}, ${holderName}` : c.welcomeBack}
+        </p>
         <h1 className="mt-0.5 text-[22px] font-bold tracking-tight text-[#0f1729]">
           {c.enterTitle}
         </h1>
@@ -193,9 +201,8 @@ export function AppLockGate({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={() => {
-              clearStoredAuth();
               attempts.reset();
-              goToLogin();
+              goToLogin("reset");
             }}
             className="text-[13px] font-semibold text-[#0b3d75] hover:underline"
           >

@@ -47,7 +47,8 @@ const ONBOARDING_COPY = {
     prefSection: "GABAY AT PAALALA",
     voiceLabel: "Voice Guide (Listen)",
     smsLabel: "Libreng SMS Paalala",
-    ctaFinish: "Gamitin at Magpatuloy",
+    ctaFinish: "Mag-log In",
+    ctaSignUp: "Gumawa ng Account",
     activeBadge: "Active",
     branches: "Branches",
     staff: "Para sa staff",
@@ -84,7 +85,8 @@ const ONBOARDING_COPY = {
     prefSection: "GUIDE & REMINDERS",
     voiceLabel: "Voice Guide (Listen)",
     smsLabel: "Free SMS Reminders",
-    ctaFinish: "Apply & Continue",
+    ctaFinish: "Log In",
+    ctaSignUp: "Create Account",
     activeBadge: "Active",
     branches: "Branches",
     staff: "For staff",
@@ -121,7 +123,8 @@ const ONBOARDING_COPY = {
     prefSection: "GIYA UG PAHINUMDOM",
     voiceLabel: "Voice Guide (Paminawa)",
     smsLabel: "Libreng SMS Pahinumdom",
-    ctaFinish: "Gamita ug Padayon",
+    ctaFinish: "Mag-log In",
+    ctaSignUp: "Paghimo og Account",
     activeBadge: "Active",
     branches: "Branches",
     staff: "Para sa staff",
@@ -424,17 +427,31 @@ export function LandingClient() {
         )}
 
         {step === 2 && (
-          <Link
-            href="/login"
-            className="flex h-[50px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#0b3d75] text-[14px] font-semibold text-white shadow-sm transition hover:bg-[#0B5ED7]"
-          >
-            <span>{c.ctaFinish}</span>
-            <ArrowRight className="h-4 w-4" />
-          </Link>
+          <div className="flex w-full flex-col gap-2">
+            <Link
+              href="/signup"
+              className="flex h-[50px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#0b3d75] text-[14px] font-semibold text-white shadow-sm transition hover:bg-[#0B5ED7]"
+            >
+              <span>{c.ctaSignUp}</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/login"
+              className="flex h-[46px] w-full items-center justify-center rounded-[12px] border border-[#0b3d75]/25 bg-white text-[13.5px] font-semibold text-[#0b3d75] transition hover:bg-[#edf5ff]"
+            >
+              {c.ctaFinish}
+            </Link>
+          </div>
         )}
 
         {/* Quick Links & Hackathon Note */}
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-0.5 text-[11.5px]">
+          <Link
+            href="/signup"
+            className="font-semibold text-[#0b3d75] hover:underline"
+          >
+            {c.ctaSignUp}
+          </Link>
           <Link
             href="/app"
             className="font-semibold text-[#0b3d75] hover:underline"

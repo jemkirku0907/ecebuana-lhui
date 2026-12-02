@@ -80,6 +80,8 @@ export function QueueCallNotifier() {
 
   const isSuppressedRoute =
     pathname === "/" ||
+    pathname === "/login" ||
+    pathname === "/signup" ||
     (pathname.startsWith("/branch") && !pathname.startsWith("/branches"));
 
   const showAlert = useCallback(

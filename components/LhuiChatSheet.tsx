@@ -948,6 +948,7 @@ function LhuiChatDockInner() {
   if (
     pathname === "/" ||
     pathname === "/login" ||
+    pathname === "/signup" ||
     pathname === "/terms" ||
     pathname === "/privacy" ||
     (pathname.startsWith("/branch") && !pathname.startsWith("/branches")) ||
