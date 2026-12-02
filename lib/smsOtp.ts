@@ -4,8 +4,8 @@ import {
   maskMobile,
   normalizePhMobile,
   toInternationalPhMobile,
-} from "@/lib/auth";
-import { signHmacHex, verifyHmacHex } from "@/lib/security";
+} from "./auth";
+import { signHmacHex, verifyHmacHex } from "./security";
 
 export type OtpPurpose = "signup" | "login" | "reset";
 export type OtpDeliveryMode = "sms" | "demo";
