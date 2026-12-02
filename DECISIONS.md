@@ -3,7 +3,7 @@
 ## 1. Architecture & Zero-Fail Demo Constraints
 - **Single Repo, One Vercel Deploy**: Next.js 15 (App Router) + TypeScript + Tailwind CSS v4 + `lucide-react` + `qrcode.react` + `@google/genai`.
 - **Zero Inline Math in UI**: 100% of peso calculations live in `lib/cost.ts`, `lib/plan.ts`, and `lib/risk.ts`, backed by `lib/pawnConfig.ts` constants (`source` + `lastVerified: "2026-11-30"`).
-- **Gemini 2.5 Flash + Deterministic Local Fallback**: `/api/lhui` uses `@google/genai` (`gemini-2.5-flash`) wrapped in an 8-second `AbortController` timeout and `try/catch`. Missing `GEMINI_API_KEY`, rate limits (429), timeouts, or offline venue Wi-Fi seamlessly fall back to `lib/lhuiFallback.ts` supporting `tl`, `ceb`, and `en` with exact interpolated numbers from `lib/cost.ts`.
+- **Gemini Flash-Lite + Deterministic Local Fallback**: `/api/lhui` uses `@google/genai` (`gemini-3.5-flash-lite` by default, override with `GEMINI_MODEL`; `gemini-2.5-flash` is no longer offered to new keys) wrapped in an 8-second `AbortController` timeout and `try/catch`. Missing `GEMINI_API_KEY`, rate limits (429), timeouts, or offline venue Wi-Fi seamlessly fall back to `lib/lhuiFallback.ts` supporting `tl`, `ceb`, and `en` with exact interpolated numbers from `lib/cost.ts`.
 - **Cross-Device Sync (`/api/card/[cardId]` & `/api/pass/[code]`)**:
   - Uses Upstash Redis REST (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`) when configured in Vercel env vars for true multi-instance serverless sync.
   - Automatically falls back to a process-level in-memory store (works seamlessly in local dev and warm serverless instances) + client `localStorage` + URL query params (`?p=420&q=Q014`) for Airplane Mode / offline NFC demos.

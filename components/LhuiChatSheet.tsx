@@ -38,6 +38,7 @@ import {
 } from "@/lib/lhuiChat";
 import { apiUrl } from "@/lib/basePath";
 import { speakWithElevenLabsOrFallback } from "@/lib/tts";
+import { TurnstileGate } from "@/components/TurnstileGate";
 import { AnimatedLhuiMascot } from "@/components/AnimatedLhuiMascot";
 
 function LhuiMascotFace({
@@ -229,6 +230,10 @@ export function LhuiChatPanel({
   const [pendingImage, setPendingImage] = useState<PendingImage | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // Set when /api/lhui needs the Cloudflare check before Gemini can answer.
+  const [pendingVerifyText, setPendingVerifyText] = useState<string | null>(
+    null
+  );
   const [pointsBalance, setPointsBalance] = useState<number>(
     INITIAL_CARD_STATE.points
   );
@@ -456,6 +461,22 @@ export function LhuiChatPanel({
     onClose?.();
   };
 
+  const handleOfflineAnswer = () => {
+    if (!pendingVerifyText) return;
+    const fallback = runLhuiChatFallback(pendingVerifyText, lhuiContext, mode);
+    setMessages((prev) =>
+      [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: "assistant" as const,
+          text: fallback.reply,
+          actions: fallback.actions,
+        },
+      ].slice(-MAX_MESSAGES)
+    );
+    setPendingVerifyText(null);
+  };
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     setUploadError(null);
     const file = e.target.files?.[0];
@@ -489,8 +510,8 @@ export function LhuiChatPanel({
   };
 
   const sendMessage = useCallback(
-    async (rawText: string) => {
-      const imageToSend = pendingImage;
+    async (rawText: string, opts?: { retry?: boolean }) => {
+      const imageToSend = opts?.retry ? null : pendingImage;
       const trimmed = (
         rawText.trim() ||
         (imageToSend ? "Paki-estimate ang halaga ng item sa larawan na ito." : "")
@@ -503,7 +524,10 @@ export function LhuiChatPanel({
         text: trimmed,
         imagePreview: imageToSend?.previewUrl,
       };
-      setMessages((prev) => [...prev, userMsg].slice(-MAX_MESSAGES));
+      if (!opts?.retry) {
+        setMessages((prev) => [...prev, userMsg].slice(-MAX_MESSAGES));
+      }
+      setPendingVerifyText(null);
       setInput("");
       setPendingImage(null);
       setUploadError(null);
@@ -535,6 +559,14 @@ export function LhuiChatPanel({
         });
         clearTimeout(timer);
 
+        if (res.status === 403 && !imageToSend) {
+          const err = (await res.json().catch(() => ({}))) as { code?: string };
+          if (err.code === "TURNSTILE_REQUIRED") {
+            // Ask for the human check, then retry this question with Gemini.
+            setPendingVerifyText(trimmed);
+            return;
+          }
+        }
         if (!res.ok) {
           throw new Error("Fallback");
         }
@@ -801,8 +833,25 @@ export function LhuiChatPanel({
       </div>
 
       {/* Pending Image Preview / Error */}
-      {(pendingImage || uploadError) && (
+      {(pendingImage || uploadError || pendingVerifyText) && (
         <div className="shrink-0 border-t border-slate-100 bg-slate-50 px-4 py-2">
+          {pendingVerifyText && (
+            <div className="space-y-1.5">
+              <TurnstileGate
+                label="I-verify para sumagot si Lhui gamit ang AI"
+                onVerified={() =>
+                  void sendMessage(pendingVerifyText, { retry: true })
+                }
+              />
+              <button
+                type="button"
+                onClick={handleOfflineAnswer}
+                className="text-[11px] font-semibold text-[#0B5ED7] hover:underline"
+              >
+                Gamitin na lang ang offline na sagot
+              </button>
+            </div>
+          )}
           {uploadError && (
             <p className="text-xs font-medium text-red-600">{uploadError}</p>
           )}
