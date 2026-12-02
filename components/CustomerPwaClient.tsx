@@ -8,6 +8,8 @@ import {
   AlertTriangle,
   Award,
   Building2,
+  Calendar,
+  Camera,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -16,11 +18,14 @@ import {
   Eye,
   EyeOff,
   Gem,
+  HelpCircle,
+  History,
   Home,
   Landmark,
   MapPin,
   MessageSquare,
   PiggyBank,
+  Plus,
   PlusCircle,
   QrCode,
   Receipt,
@@ -29,7 +34,6 @@ import {
   Settings,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Volume2,
   Wallet,
 } from "lucide-react";
@@ -39,6 +43,16 @@ import {
   type CardState,
   type PawnTicketDemo,
 } from "@/lib/demoData";
+import {
+  INITIAL_PAWN_ITEMS,
+  appendTransaction,
+  calculateFlexibleTargetDate,
+  computePortfolioTotals,
+  loadPortfolio,
+  recommendDailySavings,
+  savePortfolio,
+  type PawnItemRecord,
+} from "@/lib/portfolio";
 import { calculatePawnCosts, formatPeso, formatPesoExact } from "@/lib/cost";
 import {
   buildIponPlans,
@@ -92,7 +106,21 @@ export function CustomerPwaClient() {
   const [accountTab, setAccountTab] = useState<AccountTab>("wallet");
   const [hideBalance, setHideBalance] = useState<boolean>(false);
   const [turnstileReady, setTurnstileReady] = useState<boolean>(false);
+  const [portfolio, setPortfolio] = useState<PawnItemRecord[]>(INITIAL_PAWN_ITEMS);
+  const [activeItemId, setActiveItemId] = useState<string>(INITIAL_PAWN_ITEMS[0].id);
   const [ticket, setTicket] = useState<PawnTicketDemo>(MARITES_TICKET);
+  const [dailyExpenses, setDailyExpenses] = useState<number>(400);
+  const [cadence, setCadence] = useState<"daily" | "weekly">("daily");
+  const [skippedDays, setSkippedDays] = useState<number>(0);
+  const [showGlossary, setShowGlossary] = useState<boolean>(false);
+  const [showAddModal, setShowAddModal] = useState<boolean>(false);
+  const [addMode, setAddMode] = useState<"scan" | "manual">("scan");
+  const [scanStatus, setScanStatus] = useState<string | null>(null);
+  const [draftName, setDraftName] = useState<string>("");
+  const [draftPrincipal, setDraftPrincipal] = useState<string>("3500");
+  const [draftRate, setDraftRate] = useState<string>("4");
+  const [draftDue, setDraftDue] = useState<string>("Dec 28");
+  const [draftDaysLeft, setDraftDaysLeft] = useState<string>("26");
   const [walletBalance, setWalletBalance] = useState<number>(1000);
   const [savingsBalance, setSavingsBalance] = useState<number>(3047.78);
   const [points24k, setPoints24k] = useState<number>(
@@ -133,10 +161,29 @@ export function CustomerPwaClient() {
   }, [ticket.cardId]);
 
   useEffect(() => {
+    const loaded = loadPortfolio();
+    setPortfolio(loaded);
+  }, []);
+
+  useEffect(() => {
     if (!Number.isFinite(urlPts) || urlPts <= 0) {
       syncCardPoints();
     }
   }, [syncCardPoints, urlPts]);
+
+  const portfolioTotals = useMemo(
+    () => computePortfolioTotals(portfolio, points24k),
+    [portfolio, points24k]
+  );
+
+  const incomeRec = useMemo(
+    () =>
+      recommendDailySavings({
+        dailyIncome: ticket.dailyIncome,
+        dailyEssentialExpenses: dailyExpenses,
+      }),
+    [ticket.dailyIncome, dailyExpenses]
+  );
 
   // Pure TypeScript calculations (ZERO inline math)
   const costs = useMemo(
@@ -240,6 +287,27 @@ export function CustomerPwaClient() {
     const nextSaved = Math.min(costs.redeemToday, ticket.savedAmount + amount);
     const next = { ...ticket, savedAmount: nextSaved };
     setTicket(next);
+    setPortfolio((prev) => {
+      const updated = prev.map((it) =>
+        it.id === activeItemId ? { ...it, savedAmount: nextSaved } : it
+      );
+      savePortfolio(updated);
+      return updated;
+    });
+    appendTransaction({
+      id: `tx-${Date.now()}`,
+      date: new Date().toLocaleString("en-PH", {
+        month: "short",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      title: `Partial Ipon Deposit (${channel})`,
+      amount,
+      kind: "ipon",
+      verification: "simulated",
+      itemName: ticket.itemName,
+    });
     if (channel === "eCebuana Wallet") {
       setWalletBalance((prev) => Math.max(0, prev - amount));
     }
@@ -249,6 +317,62 @@ export function CustomerPwaClient() {
       )} left`
     );
     syncPassToServer(next);
+  };
+
+  const handleSelectPortfolioItem = (item: PawnItemRecord) => {
+    setActiveItemId(item.id);
+    setTicket(item);
+    setSkippedDays(item.skippedDays ?? 0);
+    setCadence(item.contributionCadence ?? "daily");
+    setView("truecost");
+  };
+
+  const handleSimulateScan = () => {
+    setScanStatus("Na-extract ang detalye mula sa sample pawn ticket (Demo OCR). I-review bago i-save.");
+    setDraftName("Makita Cordless Drill");
+    setDraftPrincipal("3500");
+    setDraftRate("4");
+    setDraftDue("Dec 28");
+    setDraftDaysLeft("26");
+  };
+
+  const handleSaveNewTicket = (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = draftName.trim();
+    const principalVal = Math.max(100, Number(draftPrincipal) || 2000);
+    const rateVal = Math.max(1, Math.min(10, Number(draftRate) || 4)) / 100;
+    const daysVal = Math.max(1, Number(draftDaysLeft) || 20);
+    if (!name) return;
+
+    const newItem: PawnItemRecord = {
+      ...MARITES_TICKET,
+      id: `item-${Date.now()}`,
+      passCode: `LHUI-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+      itemName: name,
+      itemCategory: "Added Ticket",
+      principal: principalVal,
+      monthlyRate: rateVal,
+      renewals: 0,
+      daysLeft: daysVal,
+      dueDateLabel: draftDue || "Dec 28",
+      pawnDate: "Dec 02, 2026",
+      graceEndLabel: "Mar 28, 2027",
+      savedAmount: 0,
+      aiValueLow: Math.round(principalVal * 1.3),
+      aiValueHigh: Math.round(principalVal * 1.6),
+      status: "active",
+      verifiedTicket: addMode === "scan",
+      skippedDays: 0,
+      contributionCadence: "daily",
+    };
+
+    const updated = [...portfolio, newItem];
+    setPortfolio(updated);
+    savePortfolio(updated);
+    markHasSavedData();
+    setShowAddModal(false);
+    setDraftName("");
+    setScanStatus(null);
   };
 
   const handleToggleAutoRoll = () => {
@@ -571,43 +695,117 @@ export function CustomerPwaClient() {
             </div>
           </section>
 
-          {/* Active Pawn Status Card */}
-          <button
-            type="button"
-            onClick={() => setView("truecost")}
-            className="w-full rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-[#0B5ED7]"
-          >
-            <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#0B5ED7]">
-                ACTIVE PAWN • TUBOS PLAN
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
-                <Clock className="h-3 w-3" />
-                {ticket.daysLeft} days left
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <div className="min-w-0 flex-1 pr-2">
-                <div className="text-sm font-bold text-slate-900">
-                  {ticket.itemName}
-                </div>
-                <div className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                  <span className="font-semibold text-slate-800">
-                    {formatPeso(progress.remainingAmount)} left
-                  </span>{" "}
-                  • {formatPeso(progress.savedAmount)} ipon saved ({ticket.renewals}{" "}
-                  renewals)
-                </div>
+          {/* My Pawned Items (Multi-Item Portfolio + Add/Scan Ticket) */}
+          <section className="space-y-2.5">
+            <div className="flex items-center justify-between px-1">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                  My Pawned Items ({portfolio.length})
+                </h2>
+                <p className="text-[11px] text-slate-500 tabular-nums">
+                  Total Remaining: {formatPeso(portfolioTotals.totalOutstanding)}
+                  {portfolioTotals.urgentCount > 0
+                    ? ` • ${portfolioTotals.urgentCount} nearing deadline`
+                    : ""}
+                </p>
               </div>
-              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+              <button
+                type="button"
+                onClick={() => setShowAddModal(true)}
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-xl bg-[#003876] px-3 text-xs font-bold text-white"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add Ticket</span>
+              </button>
             </div>
-            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-              <div
-                className="h-full rounded-full bg-[#0B5ED7] transition-all"
-                style={{ width: `${progress.fundedPct}%` }}
-              />
-            </div>
-          </button>
+
+            {portfolio.map((item) => {
+              const itemCosts = calculatePawnCosts({
+                principal: item.principal,
+                monthlyRate: item.monthlyRate,
+                renewals: item.renewals,
+                daysLeft: item.daysLeft,
+                points24k: item.id === "item-galaxy-a54" ? points24k : 0,
+                applyPointsDiscount: item.id === "item-galaxy-a54",
+              });
+              const itemProg = calculateFundingProgress(
+                item.savedAmount,
+                itemCosts.redeemToday
+              );
+              const isUrgent = item.daysLeft <= 14;
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectPortfolioItem(item)}
+                  className={`w-full rounded-2xl border bg-white p-4 text-left shadow-xs transition hover:border-[#0B5ED7] ${
+                    isUrgent ? "border-amber-300" : "border-slate-200/80"
+                  }`}
+                >
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#0B5ED7]">
+                      {item.itemCategory} • {item.dueDateLabel}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        isUrgent
+                          ? "bg-red-50 text-red-700"
+                          : "bg-amber-50 text-amber-700"
+                      }`}
+                    >
+                      <Clock className="h-3 w-3" />
+                      {item.daysLeft}d left
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="min-w-0 flex-1 pr-2">
+                      <div className="text-sm font-bold text-slate-900">
+                        {item.itemName}
+                      </div>
+                      <div className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                        <span className="font-semibold text-slate-800">
+                          {formatPeso(itemProg.remainingAmount)} left
+                        </span>{" "}
+                        • Principal {formatPeso(item.principal)}
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                  </div>
+                  <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-[#0B5ED7]"
+                      style={{ width: `${itemProg.fundedPct}%` }}
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </section>
+
+          {/* Quick Tools Strip: Calendar, History, Goals, Support */}
+          <section className="grid grid-cols-4 gap-2">
+            {(
+              [
+                { href: "/tools?tab=calendar", label: "Calendar", icon: Calendar },
+                { href: "/tools?tab=history", label: "History", icon: History },
+                { href: "/tools?tab=goals", label: "Goals", icon: PiggyBank },
+                { href: "/tools?tab=support", label: "Support", icon: HelpCircle },
+              ] as const
+            ).map((tool) => {
+              const Icon = tool.icon;
+              return (
+                <Link
+                  key={tool.label}
+                  href={tool.href}
+                  className="flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-2xl border border-slate-200/80 bg-white px-2 text-[11px] font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
+                >
+                  <Icon className="h-4 w-4 text-[#0B5ED7]" />
+                  <span>{tool.label}</span>
+                </Link>
+              );
+            })}
+          </section>
 
           <div className="flex items-center justify-between px-1 text-[11px] text-slate-400">
             <span>Marites Santos • Demo</span>
@@ -661,6 +859,139 @@ export function CustomerPwaClient() {
           </div>
         </nav>
         {pointsSheetModal}
+        {/* Add / Scan Pawn Ticket Modal */}
+        {showAddModal && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Add Pawn Ticket"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 sm:items-center"
+          >
+            <div className="w-full max-w-[366px] rounded-[24px] bg-white p-5 shadow-2xl">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-bold text-slate-900">
+                  Add Pawn Ticket
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(false)}
+                  className="text-xs font-semibold text-slate-500"
+                >
+                  Isara
+                </button>
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setAddMode("scan")}
+                  className={`rounded-lg py-1.5 ${
+                    addMode === "scan"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500"
+                  }`}
+                >
+                  Scan Ticket (Demo)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAddMode("manual")}
+                  className={`rounded-lg py-1.5 ${
+                    addMode === "manual"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500"
+                  }`}
+                >
+                  Manual Entry
+                </button>
+              </div>
+
+              {addMode === "scan" && (
+                <div className="mt-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-3 text-center">
+                  <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3.5 text-xs font-semibold text-[#0B5ED7] ring-1 ring-slate-200">
+                    <Camera className="h-4 w-4" />
+                    <span>Upload / Take Ticket Photo</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handleSimulateScan}
+                      className="hidden"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleSimulateScan}
+                    className="mt-2 block w-full text-xs font-semibold text-[#003876] underline"
+                  >
+                    Use Sample Ticket Photo (Demo OCR)
+                  </button>
+                  {scanStatus && (
+                    <p className="mt-2 text-[11px] font-medium text-emerald-700">
+                      {scanStatus}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <form onSubmit={handleSaveNewTicket} className="mt-3 space-y-2.5">
+                <input
+                  type="text"
+                  required
+                  value={draftName}
+                  onChange={(e) => setDraftName(e.target.value)}
+                  placeholder="Item Name (e.g. Makita Drill / Gold Ring)"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="number"
+                    min={100}
+                    required
+                    value={draftPrincipal}
+                    onChange={(e) => setDraftPrincipal(e.target.value)}
+                    placeholder="Principal (₱)"
+                    className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm tabular-nums"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    max={10}
+                    step="0.5"
+                    value={draftRate}
+                    onChange={(e) => setDraftRate(e.target.value)}
+                    placeholder="Rate % / mo"
+                    className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm tabular-nums"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={draftDue}
+                    onChange={(e) => setDraftDue(e.target.value)}
+                    placeholder="Maturity (e.g. Dec 28)"
+                    className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    max={120}
+                    value={draftDaysLeft}
+                    onChange={(e) => setDraftDaysLeft(e.target.value)}
+                    placeholder="Days left"
+                    className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm tabular-nums"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="min-h-[48px] w-full rounded-xl bg-[#0B5ED7] text-sm font-bold text-white"
+                >
+                  Review &amp; Save Ticket
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
       </main>
     );
   }
@@ -1009,6 +1340,61 @@ export function CustomerPwaClient() {
               })}
             </div>
           </section>
+          {/* Maturity & 90-Day Grace Period Timeline + Simple Glossary */}
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                MATURITY &amp; PD 114 GRACE TIMELINE
+              </span>
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                PD 114 Protected
+              </span>
+            </div>
+            <div className="mt-3 grid grid-cols-3 gap-2 text-center text-[11px]">
+              <div className="rounded-xl bg-slate-50 p-2">
+                <p className="font-bold text-slate-900">Pawn Date</p>
+                <p className="text-slate-500">Sep 20</p>
+              </div>
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-2">
+                <p className="font-bold text-amber-900">30d Maturity</p>
+                <p className="text-amber-800">{ticket.dueDateLabel}</p>
+              </div>
+              <div className="rounded-xl bg-blue-50 p-2">
+                <p className="font-bold text-[#003876]">+90d Grace</p>
+                <p className="text-[#0B5ED7]">Mar 20</p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowGlossary((p) => !p)}
+              className="mt-3 flex w-full items-center justify-between border-t border-slate-100 pt-2.5 text-xs font-semibold text-[#0B5ED7]"
+            >
+              <span>Simple Explanation of Terms</span>
+              <ChevronRight
+                className={`h-4 w-4 transition-transform ${
+                  showGlossary ? "rotate-90" : ""
+                }`}
+              />
+            </button>
+
+            {showGlossary && (
+              <div className="mt-2 space-y-1.5 text-xs text-slate-600">
+                <p>
+                  <strong>Principal:</strong> Ang aktwal na halagang hiniram mo.
+                </p>
+                <p>
+                  <strong>Renewal:</strong> Bayad sa interes at fees lang; hindi
+                  nababawasan ang principal.
+                </p>
+                <p>
+                  <strong>90-Day Grace Period (PD 114):</strong> Palugit bago
+                  ang auction. Kung ma-auction, burado na ang utang (walang
+                  habol).
+                </p>
+              </div>
+            )}
+          </section>
         </div>
 
         {/* Sticky Bottom CTA + Regulatory Note */}
@@ -1252,6 +1638,100 @@ export function CustomerPwaClient() {
               );
             })}
           </div>
+
+          {/* Flexible Income & Skip-Day Recalculator */}
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Flexible Income Planner
+              </span>
+              <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[10px] font-semibold">
+                {(["daily", "weekly"] as const).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setCadence(c)}
+                    className={`rounded-md px-2 py-0.5 capitalize ${
+                      cadence === c
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-500"
+                    }`}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs">
+              <label className="block">
+                <span className="text-[11px] text-slate-500">
+                  Daily Income (₱)
+                </span>
+                <input
+                  type="number"
+                  min={100}
+                  value={ticket.dailyIncome}
+                  onChange={(e) =>
+                    setTicket((prev) => ({
+                      ...prev,
+                      dailyIncome: Math.max(100, Number(e.target.value) || 800),
+                    }))
+                  }
+                  className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 font-semibold text-slate-900 tabular-nums"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[11px] text-slate-500">
+                  Essential Expenses (₱)
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  value={dailyExpenses}
+                  onChange={(e) =>
+                    setDailyExpenses(Math.max(0, Number(e.target.value) || 0))
+                  }
+                  className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 font-semibold text-slate-900 tabular-nums"
+                />
+              </label>
+            </div>
+
+            <p className="mt-2 text-xs text-slate-600 tabular-nums">
+              Disposable: <strong>{formatPeso(incomeRec.disposable)}/day</strong>{" "}
+              • Safe suggestion:{" "}
+              <strong className="text-[#003876]">
+                {formatPeso(incomeRec.recommendedDaily)}/day
+              </strong>
+            </p>
+
+            {(() => {
+              const flex = calculateFlexibleTargetDate({
+                remainingAmount: progress.remainingAmount,
+                contributionAmount:
+                  cadence === "weekly"
+                    ? activePlan.dailyAmount * 7
+                    : activePlan.dailyAmount,
+                cadence,
+                skippedDays,
+              });
+              return (
+                <div className="mt-2.5 flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs">
+                  <span className="text-slate-700 tabular-nums">
+                    Target date: <strong>{flex.targetDateLabel}</strong> (
+                    {skippedDays} skipped)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSkippedDays((d) => d + 1)}
+                    className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0B5ED7] ring-1 ring-slate-200"
+                  >
+                    Skip 1 Day
+                  </button>
+                </div>
+              );
+            })()}
+          </section>
 
           {/* Simulated Partial Ipon Strip (Demo) */}
           <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">

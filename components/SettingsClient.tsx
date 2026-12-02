@@ -3,8 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  Bell,
   CheckCircle2,
   ChevronLeft,
+  Contrast,
   Info,
   Languages,
   RotateCcw,
@@ -13,7 +15,7 @@ import {
   Volume2,
   FlaskConical,
 } from "lucide-react";
-import { usePreferences } from "@/lib/preferences";
+import { usePreferences, type NotificationChannel } from "@/lib/preferences";
 import type { SupportedLocale } from "@/lib/demoData";
 import { apiUrl } from "@/lib/basePath";
 
@@ -21,11 +23,23 @@ export function SettingsClient() {
   const {
     lang,
     textSize,
+    highContrast,
+    simplifiedUi,
+    notificationChannel,
+    notifyMaturity,
+    notifyMissedIpon,
+    notifyBranchUpdates,
     voiceEnabled,
     demoMode,
     speechSupported,
     setLang,
     setTextSize,
+    setHighContrast,
+    setSimplifiedUi,
+    setNotificationChannel,
+    setNotifyMaturity,
+    setNotifyMissedIpon,
+    setNotifyBranchUpdates,
     setVoiceEnabled,
     setDemoMode,
     resetAllLocalDemoData,
@@ -154,6 +168,138 @@ export function SettingsClient() {
                 {opt.label}
               </button>
             ))}
+          </div>
+        </section>
+
+        {/* High-Contrast & Simplified UI (Accessibility) */}
+        <section className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+            <Contrast className="h-4 w-4 text-[#0B5ED7]" />
+            <span>Accessibility</span>
+          </div>
+
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-slate-900">
+                High-contrast mode
+              </p>
+              <p className="text-xs text-slate-500">
+                Mas malinaw na kulay at borders para madaling basahin.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={highContrast}
+              onClick={() => setHighContrast(!highContrast)}
+              className={`h-7 w-12 shrink-0 rounded-full p-0.5 transition ${
+                highContrast ? "bg-[#0B5ED7]" : "bg-slate-300"
+              }`}
+            >
+              <div
+                className={`h-6 w-6 rounded-full bg-white shadow transition-transform ${
+                  highContrast ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-slate-900">
+                Simplified UI
+              </p>
+              <p className="text-xs text-slate-500">
+                Mas maikling paliwanag at mas kaunting detalye sa bawat screen.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={simplifiedUi}
+              onClick={() => setSimplifiedUi(!simplifiedUi)}
+              className={`h-7 w-12 shrink-0 rounded-full p-0.5 transition ${
+                simplifiedUi ? "bg-[#0B5ED7]" : "bg-slate-300"
+              }`}
+            >
+              <div
+                className={`h-6 w-6 rounded-full bg-white shadow transition-transform ${
+                  simplifiedUi ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
+            </button>
+          </div>
+        </section>
+
+        {/* SMS & Push Notifications */}
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+            <Bell className="h-4 w-4 text-[#0B5ED7]" />
+            <span>SMS &amp; Push Notifications (Demo)</span>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">
+            Piliin kung paano ka makakatanggap ng paalala bago ang maturity date
+            o kapag may nalaktawang ipon.
+          </p>
+
+          <div className="mt-3 grid grid-cols-4 gap-1.5">
+            {(
+              [
+                { id: "sms", label: "SMS" },
+                { id: "push", label: "Push" },
+                { id: "both", label: "Both" },
+                { id: "off", label: "Off" },
+              ] as Array<{ id: NotificationChannel; label: string }>
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setNotificationChannel(opt.id)}
+                className={`min-h-[44px] rounded-xl border text-xs font-semibold transition ${
+                  notificationChannel === opt.id
+                    ? "border-[#0B5ED7] bg-[#0B5ED7] text-white"
+                    : "border-slate-200 bg-slate-50 text-slate-700"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-3 space-y-2 border-t border-slate-100 pt-3 text-xs">
+            <label className="flex min-h-[36px] items-center justify-between gap-2">
+              <span className="font-medium text-slate-800">
+                Maturity &amp; deadline reminders
+              </span>
+              <input
+                type="checkbox"
+                checked={notifyMaturity}
+                onChange={(e) => setNotifyMaturity(e.target.checked)}
+                className="h-4 w-4 accent-[#0B5ED7]"
+              />
+            </label>
+            <label className="flex min-h-[36px] items-center justify-between gap-2">
+              <span className="font-medium text-slate-800">
+                Missed ipon contribution nudges
+              </span>
+              <input
+                type="checkbox"
+                checked={notifyMissedIpon}
+                onChange={(e) => setNotifyMissedIpon(e.target.checked)}
+                className="h-4 w-4 accent-[#0B5ED7]"
+              />
+            </label>
+            <label className="flex min-h-[36px] items-center justify-between gap-2">
+              <span className="font-medium text-slate-800">
+                Branch announcements &amp; queue updates
+              </span>
+              <input
+                type="checkbox"
+                checked={notifyBranchUpdates}
+                onChange={(e) => setNotifyBranchUpdates(e.target.checked)}
+                className="h-4 w-4 accent-[#0B5ED7]"
+              />
+            </label>
           </div>
         </section>
 

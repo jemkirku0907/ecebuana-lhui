@@ -66,6 +66,18 @@ html.text-large {
   font-size: 18px;
 }
 
+html.high-contrast body {
+  background-color: #FFFFFF !important;
+  color: #000000 !important;
+}
+
+html.high-contrast .ios-card,
+html.high-contrast section,
+html.high-contrast article {
+  border-color: #1C1C1E !important;
+  border-width: 1.5px !important;
+}
+
 @keyframes fade-up-soft {
   from {
     opacity: 0;

@@ -12,10 +12,17 @@ import {
 import type { SupportedLocale } from "./demoData";
 
 export type TextSizeMode = "normal" | "large";
+export type NotificationChannel = "sms" | "push" | "both" | "off";
 
 export interface LhuiPreferences {
   lang: SupportedLocale;
   textSize: TextSizeMode;
+  highContrast: boolean;
+  simplifiedUi: boolean;
+  notificationChannel: NotificationChannel;
+  notifyMaturity: boolean;
+  notifyMissedIpon: boolean;
+  notifyBranchUpdates: boolean;
   voiceEnabled: boolean;
   demoMode: boolean;
   selectedBranchId: string;
@@ -23,6 +30,12 @@ export interface LhuiPreferences {
   speechSupported: boolean;
   setLang: (lang: SupportedLocale) => void;
   setTextSize: (size: TextSizeMode) => void;
+  setHighContrast: (enabled: boolean) => void;
+  setSimplifiedUi: (enabled: boolean) => void;
+  setNotificationChannel: (channel: NotificationChannel) => void;
+  setNotifyMaturity: (enabled: boolean) => void;
+  setNotifyMissedIpon: (enabled: boolean) => void;
+  setNotifyBranchUpdates: (enabled: boolean) => void;
   setVoiceEnabled: (enabled: boolean) => void;
   setDemoMode: (enabled: boolean) => void;
   setSelectedBranchId: (branchId: string) => void;
@@ -32,6 +45,9 @@ export interface LhuiPreferences {
 
 const LANG_KEY = "lhui.lang";
 const TEXT_SIZE_KEY = "lhui.textSize";
+const HIGH_CONTRAST_KEY = "lhui.highContrast";
+const SIMPLIFIED_KEY = "lhui.simplifiedUi";
+const NOTIF_CHANNEL_KEY = "lhui.notifChannel";
 const VOICE_KEY = "lhui.voice";
 const DEMO_KEY = "lhui.demoMode";
 const BRANCH_KEY = "lhui.selectedBranchId";
@@ -44,6 +60,13 @@ const PreferencesContext = createContext<LhuiPreferences | null>(null);
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<SupportedLocale>("tl");
   const [textSize, setTextSizeState] = useState<TextSizeMode>("normal");
+  const [highContrast, setHighContrastState] = useState<boolean>(false);
+  const [simplifiedUi, setSimplifiedUiState] = useState<boolean>(false);
+  const [notificationChannel, setNotificationChannelState] =
+    useState<NotificationChannel>("sms");
+  const [notifyMaturity, setNotifyMaturity] = useState<boolean>(true);
+  const [notifyMissedIpon, setNotifyMissedIpon] = useState<boolean>(true);
+  const [notifyBranchUpdates, setNotifyBranchUpdates] = useState<boolean>(true);
   const [voiceEnabled, setVoiceEnabledState] = useState<boolean>(true);
   const [demoMode, setDemoModeState] = useState<boolean>(true);
   const [selectedBranchId, setSelectedBranchIdState] =
@@ -61,6 +84,24 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       const savedSize = localStorage.getItem(TEXT_SIZE_KEY);
       if (savedSize === "normal" || savedSize === "large") {
         setTextSizeState(savedSize);
+      }
+
+      if (localStorage.getItem(HIGH_CONTRAST_KEY) === "true") {
+        setHighContrastState(true);
+      }
+
+      if (localStorage.getItem(SIMPLIFIED_KEY) === "true") {
+        setSimplifiedUiState(true);
+      }
+
+      const savedNotif = localStorage.getItem(NOTIF_CHANNEL_KEY);
+      if (
+        savedNotif === "sms" ||
+        savedNotif === "push" ||
+        savedNotif === "both" ||
+        savedNotif === "off"
+      ) {
+        setNotificationChannelState(savedNotif);
       }
 
       const savedVoice = localStorage.getItem(VOICE_KEY);
@@ -93,7 +134,35 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (typeof document === "undefined") return;
     document.documentElement.classList.toggle("text-large", textSize === "large");
-  }, [textSize]);
+    document.documentElement.classList.toggle("high-contrast", highContrast);
+  }, [textSize, highContrast]);
+
+  const setHighContrast = useCallback((next: boolean) => {
+    setHighContrastState(next);
+    try {
+      localStorage.setItem(HIGH_CONTRAST_KEY, String(next));
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const setSimplifiedUi = useCallback((next: boolean) => {
+    setSimplifiedUiState(next);
+    try {
+      localStorage.setItem(SIMPLIFIED_KEY, String(next));
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const setNotificationChannel = useCallback((next: NotificationChannel) => {
+    setNotificationChannelState(next);
+    try {
+      localStorage.setItem(NOTIF_CHANNEL_KEY, next);
+    } catch {
+      // Ignore
+    }
+  }, []);
 
   const setLang = useCallback((next: SupportedLocale) => {
     setLangState(next);
@@ -152,6 +221,9 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const resetAllLocalDemoData = useCallback(() => {
     setLangState("tl");
     setTextSizeState("normal");
+    setHighContrastState(false);
+    setSimplifiedUiState(false);
+    setNotificationChannelState("sms");
     setVoiceEnabledState(true);
     setDemoModeState(true);
     setSelectedBranchIdState(DEFAULT_BRANCH_ID);
@@ -159,12 +231,18 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     try {
       localStorage.removeItem(LANG_KEY);
       localStorage.removeItem(TEXT_SIZE_KEY);
+      localStorage.removeItem(HIGH_CONTRAST_KEY);
+      localStorage.removeItem(SIMPLIFIED_KEY);
+      localStorage.removeItem(NOTIF_CHANNEL_KEY);
       localStorage.removeItem(VOICE_KEY);
       localStorage.removeItem(DEMO_KEY);
       localStorage.removeItem(BRANCH_KEY);
       localStorage.removeItem(SAVED_KEY);
       localStorage.removeItem("lhui_nfc_card_24K-8841");
       localStorage.removeItem("lhui.langHintDismissed");
+      localStorage.removeItem("lhui.portfolio.v1");
+      localStorage.removeItem("lhui.transactions.v1");
+      localStorage.removeItem("lhui.goals.v1");
       window.dispatchEvent(new CustomEvent("lhui:reset"));
     } catch {
       // Ignore
@@ -175,6 +253,12 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     () => ({
       lang,
       textSize,
+      highContrast,
+      simplifiedUi,
+      notificationChannel,
+      notifyMaturity,
+      notifyMissedIpon,
+      notifyBranchUpdates,
       voiceEnabled,
       demoMode,
       selectedBranchId,
@@ -182,6 +266,12 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       speechSupported,
       setLang,
       setTextSize,
+      setHighContrast,
+      setSimplifiedUi,
+      setNotificationChannel,
+      setNotifyMaturity,
+      setNotifyMissedIpon,
+      setNotifyBranchUpdates,
       setVoiceEnabled,
       setDemoMode,
       setSelectedBranchId,
@@ -191,6 +281,12 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     [
       lang,
       textSize,
+      highContrast,
+      simplifiedUi,
+      notificationChannel,
+      notifyMaturity,
+      notifyMissedIpon,
+      notifyBranchUpdates,
       voiceEnabled,
       demoMode,
       selectedBranchId,
@@ -198,6 +294,9 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       speechSupported,
       setLang,
       setTextSize,
+      setHighContrast,
+      setSimplifiedUi,
+      setNotificationChannel,
       setVoiceEnabled,
       setDemoMode,
       setSelectedBranchId,
