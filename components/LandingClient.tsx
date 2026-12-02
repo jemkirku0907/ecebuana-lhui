@@ -7,8 +7,6 @@ import {
   ArrowRight,
   Check,
   ChevronLeft,
-  MapPin,
-  Settings,
 } from "lucide-react";
 import { usePreferences } from "@/lib/preferences";
 import { AnimatedLhuiMascot } from "@/components/AnimatedLhuiMascot";
@@ -187,27 +185,12 @@ export function LandingClient() {
 
   return (
     <main
-      className={`mx-auto flex min-h-dvh w-full max-w-[390px] flex-col justify-between bg-gradient-to-b ${surfaceGradient} px-6 pb-20 pt-5 transition-colors duration-300`}
+      className={`mx-auto flex min-h-dvh w-full max-w-[390px] flex-col justify-between bg-gradient-to-b ${surfaceGradient} px-6 pb-8 pt-5 transition-colors duration-300`}
     >
       {/* TOP ZONE */}
       <header className="w-full">
         {step === 0 ? (
-          <div className="flex items-center justify-end gap-2">
-            <Link
-              href="/branches"
-              aria-label="Find a branch"
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/80 text-[#0b3d75] ring-1 ring-[#c7d4e3]/70 transition hover:bg-white"
-            >
-              <MapPin className="h-4 w-4" />
-            </Link>
-            <Link
-              href="/settings"
-              aria-label="Open Settings"
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/80 text-[#0b3d75] ring-1 ring-[#c7d4e3]/70 transition hover:bg-white"
-            >
-              <Settings className="h-4 w-4" />
-            </Link>
-          </div>
+          <div className="h-6" aria-hidden="true" />
         ) : (
           <div className="flex items-center justify-between py-1">
             <button

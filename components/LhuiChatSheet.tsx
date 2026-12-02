@@ -694,9 +694,10 @@ function LhuiChatDockInner() {
   const [open, setOpen] = useState(false);
   const touchStartY = useRef<number | null>(null);
 
-  // Staff console (/branch) mounts its own staff-mode copilot panel,
-  // and /card/[cardId] stays uncluttered so the PIN keypad is never obstructed.
+  // Hide floating customer chat on the onboarding landing page (/),
+  // staff console (/branch has its own staff copilot), and NFC card PIN pad (/card/*).
   if (
+    pathname === "/" ||
     (pathname.startsWith("/branch") && !pathname.startsWith("/branches")) ||
     pathname.startsWith("/card")
   ) {
