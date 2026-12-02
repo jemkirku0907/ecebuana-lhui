@@ -71,6 +71,15 @@ import { triggerDemoQueueAlert } from "@/components/QueueCallNotifier";
 
 type ScreenView = "home" | "pawn" | "send" | "truecost" | "plan" | "pass";
 type AccountTab = "wallet" | "savings";
+type WalletActionMode =
+  | null
+  | "cashin"
+  | "load"
+  | "bills"
+  | "send_wallet"
+  | "send_savings"
+  | "send_pickup"
+  | "send_instapay";
 
 export function CustomerPwaClient() {
   const searchParams = useSearchParams();
@@ -126,6 +135,13 @@ export function CustomerPwaClient() {
   const [draftDaysLeft, setDraftDaysLeft] = useState<string>("26");
   const [walletBalance, setWalletBalance] = useState<number>(1000);
   const [savingsBalance, setSavingsBalance] = useState<number>(3047.78);
+  const [walletAction, setWalletAction] = useState<WalletActionMode>(null);
+  const [walletActionRecipient, setWalletActionRecipient] =
+    useState<string>("0917 555 0142");
+  const [walletActionProvider, setWalletActionProvider] =
+    useState<string>("Globe");
+  const [walletActionAmount, setWalletActionAmount] = useState<number>(500);
+  const [walletToast, setWalletToast] = useState<string | null>(null);
   const [points24k, setPoints24k] = useState<number>(
     Number.isFinite(urlPts) && urlPts > 0 ? urlPts : INITIAL_CARD_STATE.points
   );
@@ -473,6 +489,15 @@ export function CustomerPwaClient() {
           </div>
         </div>
 
+        {!turnstileReady && (
+          <div className="mt-3">
+            <TurnstileGate
+              label="I-verify bago maghulog"
+              onVerified={() => setTurnstileReady(true)}
+            />
+          </div>
+        )}
+
         <div className="mt-4 grid grid-cols-2 gap-2.5">
           <button
             type="button"
@@ -483,8 +508,9 @@ export function CustomerPwaClient() {
           </button>
           <button
             type="button"
+            disabled={!turnstileReady}
             onClick={handleConfirmPendingDeposit}
-            className="rounded-xl bg-[#0B5ED7] py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#003876] tabular-nums"
+            className="rounded-xl bg-[#0B5ED7] py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#003876] disabled:bg-slate-300 tabular-nums"
           >
             Confirm ({formatPeso(activePlan.dailyAmount)})
           </button>
@@ -492,6 +518,271 @@ export function CustomerPwaClient() {
       </div>
     </div>
   ) : null;
+
+  const openWalletAction = (mode: Exclude<WalletActionMode, null>) => {
+    setWalletAction(mode);
+    if (mode === "cashin") {
+      setWalletActionProvider("GCash");
+      setWalletActionAmount(500);
+    } else if (mode === "load") {
+      setWalletActionProvider("Globe");
+      setWalletActionRecipient("0917 555 0142");
+      setWalletActionAmount(100);
+    } else if (mode === "bills") {
+      setWalletActionProvider("Meralco");
+      setWalletActionRecipient("1029-4821-00");
+      setWalletActionAmount(500);
+    } else if (mode === "send_wallet") {
+      setWalletActionProvider("eCebuana Wallet");
+      setWalletActionRecipient("0917 882 3410");
+      setWalletActionAmount(200);
+    } else if (mode === "send_savings") {
+      setWalletActionProvider("eCebuana Micro Savings");
+      setWalletActionRecipient("My Micro Savings");
+      setWalletActionAmount(100);
+    } else if (mode === "send_pickup") {
+      setWalletActionProvider("Cebuana Cash Pickup");
+      setWalletActionRecipient("Juan Dela Cruz");
+      setWalletActionAmount(500);
+    } else if (mode === "send_instapay") {
+      setWalletActionProvider("BDO");
+      setWalletActionRecipient("0041-8820-1923");
+      setWalletActionAmount(300);
+    }
+  };
+
+  const handleSubmitWalletAction = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!walletAction || !turnstileReady) return;
+    const amt = Math.max(50, Math.round(walletActionAmount));
+
+    if (walletAction === "cashin") {
+      setWalletBalance((prev) => prev + amt);
+      setWalletToast(
+        `Added ${formatPeso(amt)} from ${walletActionProvider} to your eCebuana Wallet (Demo).`
+      );
+      setWalletAction(null);
+      return;
+    }
+
+    if (amt > walletBalance) {
+      setWalletToast(
+        `Insufficient demo wallet balance (${formatPesoExact(walletBalance)}). Try Cash In first.`
+      );
+      return;
+    }
+
+    setWalletBalance((prev) => Math.max(0, prev - amt));
+    if (walletAction === "send_savings") {
+      setSavingsBalance((prev) => prev + amt);
+      setWalletToast(
+        `Transferred ${formatPeso(amt)} into eCebuana Micro Savings (Demo).`
+      );
+    } else if (walletAction === "load") {
+      setWalletToast(
+        `Sent ${formatPeso(amt)} ${walletActionProvider} load to ${walletActionRecipient} (Demo).`
+      );
+    } else if (walletAction === "bills") {
+      setWalletToast(
+        `Paid ${formatPeso(amt)} to ${walletActionProvider} (${walletActionRecipient}) (Demo).`
+      );
+    } else if (walletAction === "send_pickup") {
+      setWalletToast(
+        `Cash Pickup ready for ${walletActionRecipient} (${formatPeso(amt)} • Control #CL-88421 Demo).`
+      );
+    } else {
+      setWalletToast(
+        `Sent ${formatPeso(amt)} via ${walletActionProvider} to ${walletActionRecipient} (Demo).`
+      );
+    }
+    setWalletAction(null);
+  };
+
+  const walletActionModal = walletAction ? (() => {
+    const config: Record<
+      Exclude<WalletActionMode, null>,
+      {
+        badge: string;
+        title: string;
+        providers: string[];
+        recipientLabel: string;
+        presets: number[];
+        cta: string;
+      }
+    > = {
+      cashin: {
+        badge: "CASH IN (DEMO)",
+        title: "Add funds to eCebuana Wallet",
+        providers: ["GCash", "Maya", "BDO", "Cebuana Branch"],
+        recipientLabel: "Source Reference",
+        presets: [500, 1000, 2000],
+        cta: "Cash In",
+      },
+      load: {
+        badge: "BUY LOAD (DEMO)",
+        title: "Buy Prepaid Mobile Load",
+        providers: ["Globe", "Smart", "DITO", "TM"],
+        recipientLabel: "Mobile Number",
+        presets: [50, 100, 300],
+        cta: "Buy Load",
+      },
+      bills: {
+        badge: "PAY BILLS (DEMO)",
+        title: "Pay Utility or Gov Bill",
+        providers: ["Meralco", "Maynilad", "PLDT", "SSS"],
+        recipientLabel: "Account Number",
+        presets: [300, 500, 1000],
+        cta: "Pay Bill",
+      },
+      send_wallet: {
+        badge: "ECEBUANA TRANSFER (DEMO)",
+        title: "Send to Other eCebuana Wallet",
+        providers: ["eCebuana Wallet"],
+        recipientLabel: "Recipient Mobile Number",
+        presets: [100, 200, 500],
+        cta: "Send Now",
+      },
+      send_savings: {
+        badge: "MICRO SAVINGS (DEMO)",
+        title: "Move to eCebuana Micro Savings",
+        providers: ["eCebuana Micro Savings"],
+        recipientLabel: "Destination",
+        presets: [50, 100, 250],
+        cta: "Transfer to Savings",
+      },
+      send_pickup: {
+        badge: "CASH PICKUP (DEMO)",
+        title: "Send for Branch Cash Pickup",
+        providers: ["Cebuana Cash Pickup"],
+        recipientLabel: "Receiver Full Name",
+        presets: [200, 500, 1000],
+        cta: "Create Pickup Code",
+      },
+      send_instapay: {
+        badge: "INSTAPAY (DEMO)",
+        title: "Send to Other Banks / E-Wallets",
+        providers: ["BDO", "BPI", "GCash", "Maya"],
+        recipientLabel: "Account / Mobile Number",
+        presets: [200, 300, 500],
+        cta: "Send via InstaPay",
+      },
+    };
+    const cfg = config[walletAction];
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={cfg.title}
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 sm:items-center"
+      >
+        <form
+          onSubmit={handleSubmitWalletAction}
+          className="w-full max-w-[366px] rounded-[24px] bg-white p-5 shadow-2xl"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#0B5ED7]">
+              {cfg.badge}
+            </span>
+            <button
+              type="button"
+              onClick={() => setWalletAction(null)}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+            >
+              Isara
+            </button>
+          </div>
+          <h2 className="mt-1 text-base font-bold text-slate-900">
+            {cfg.title}
+          </h2>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            Wallet Balance: {formatPesoExact(walletBalance)} • Simulated demo only
+          </p>
+
+          {cfg.providers.length > 1 && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {cfg.providers.map((prov) => (
+                <button
+                  key={prov}
+                  type="button"
+                  onClick={() => setWalletActionProvider(prov)}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    walletActionProvider === prov
+                      ? "bg-[#003876] text-white"
+                      : "border border-slate-200 bg-slate-50 text-slate-700"
+                  }`}
+                >
+                  {prov}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {walletAction !== "cashin" && walletAction !== "send_savings" && (
+            <div className="mt-3">
+              <label className="text-[11px] font-semibold text-slate-500">
+                {cfg.recipientLabel}
+              </label>
+              <input
+                type="text"
+                required
+                value={walletActionRecipient}
+                onChange={(e) => setWalletActionRecipient(e.target.value)}
+                className="mt-1 min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900"
+              />
+            </div>
+          )}
+
+          <div className="mt-3">
+            <label className="text-[11px] font-semibold text-slate-500">
+              Amount (₱)
+            </label>
+            <div className="mt-1 flex gap-1.5">
+              {cfg.presets.map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  onClick={() => setWalletActionAmount(amt)}
+                  className={`flex-1 rounded-xl py-2 text-xs font-bold tabular-nums transition ${
+                    walletActionAmount === amt
+                      ? "bg-[#0B5ED7] text-white"
+                      : "border border-slate-200 bg-slate-50 text-slate-700"
+                  }`}
+                >
+                  {formatPeso(amt)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {!turnstileReady && (
+            <div className="mt-3">
+              <TurnstileGate
+                label="I-verify bago ituloy"
+                onVerified={() => setTurnstileReady(true)}
+              />
+            </div>
+          )}
+
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setWalletAction(null)}
+              className="min-h-[44px] rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={!turnstileReady}
+              className="min-h-[44px] rounded-xl bg-[#0B5ED7] text-xs font-bold text-white hover:bg-[#003876] disabled:bg-slate-300 tabular-nums"
+            >
+              {cfg.cta} ({formatPeso(walletActionAmount)})
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  })() : null;
 
   const pointsSheetModal = showPointsSheet ? (
     <div
@@ -793,12 +1084,42 @@ export function CustomerPwaClient() {
             <div className="grid grid-cols-3 gap-2.5">
               {(
                 [
-                  { label: "Cash In", icon: PlusCircle, target: "send", highlight: false },
-                  { label: "Receive", icon: QrCode, target: "pass", highlight: false },
-                  { label: "Send Money", icon: Send, target: "send", highlight: false },
-                  { label: "Buy Load", icon: Smartphone, target: "send", highlight: false },
-                  { label: "Pay Bills", icon: Receipt, target: "send", highlight: false },
-                  { label: "Lhui Pawn", icon: Gem, target: "pawn", highlight: true },
+                  {
+                    label: "Cash In",
+                    icon: PlusCircle,
+                    onClick: () => openWalletAction("cashin"),
+                    highlight: false,
+                  },
+                  {
+                    label: "Receive",
+                    icon: QrCode,
+                    onClick: () => setView("pass"),
+                    highlight: false,
+                  },
+                  {
+                    label: "Send Money",
+                    icon: Send,
+                    onClick: () => setView("send"),
+                    highlight: false,
+                  },
+                  {
+                    label: "Buy Load",
+                    icon: Smartphone,
+                    onClick: () => openWalletAction("load"),
+                    highlight: false,
+                  },
+                  {
+                    label: "Pay Bills",
+                    icon: Receipt,
+                    onClick: () => openWalletAction("bills"),
+                    highlight: false,
+                  },
+                  {
+                    label: "Lhui Pawn",
+                    icon: Gem,
+                    onClick: () => setView("pawn"),
+                    highlight: true,
+                  },
                 ] as const
               ).map((action) => {
                 const Icon = action.icon;
@@ -806,7 +1127,7 @@ export function CustomerPwaClient() {
                   <button
                     key={action.label}
                     type="button"
-                    onClick={() => setView(action.target)}
+                    onClick={action.onClick}
                     className={`flex flex-col items-center justify-center rounded-xl p-2.5 transition ${
                       action.highlight
                         ? "border border-[#0B5ED7] bg-amber-50/80 text-[#003876]"
@@ -827,6 +1148,18 @@ export function CustomerPwaClient() {
                 );
               })}
             </div>
+            {walletToast && (
+              <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800">
+                <span>{walletToast}</span>
+                <button
+                  type="button"
+                  onClick={() => setWalletToast(null)}
+                  className="shrink-0 text-emerald-700 underline"
+                >
+                  OK
+                </button>
+              </div>
+            )}
           </section>
 
           {/* My Pawned Items (Multi-Item Portfolio + Add/Scan Ticket) */}
@@ -994,6 +1327,7 @@ export function CustomerPwaClient() {
         </nav>
         {pointsSheetModal}
         {addTicketModal}
+        {walletActionModal}
       </main>
     );
   }
@@ -1218,13 +1552,30 @@ export function CustomerPwaClient() {
           </div>
         </header>
 
-        <div className="flex-1 space-y-4 px-4 py-3.5">
+        <div className="flex-1 space-y-4 px-4 py-3.5 pb-24">
+          {walletToast && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
+              <span>{walletToast}</span>
+              <button
+                type="button"
+                onClick={() => setWalletToast(null)}
+                className="shrink-0 text-emerald-700 underline"
+              >
+                OK
+              </button>
+            </div>
+          )}
+
           <div>
             <p className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
               ECEBUANA ACCOUNTS
             </p>
             <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-              <div className="flex items-center gap-3 px-3.5 py-3">
+              <button
+                type="button"
+                onClick={() => openWalletAction("send_wallet")}
+                className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition hover:bg-slate-50"
+              >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0B5ED7]">
                   <Wallet className="h-5 w-5" />
                 </span>
@@ -1237,12 +1588,12 @@ export function CustomerPwaClient() {
                   </div>
                 </div>
                 <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
-              </div>
+              </button>
 
               <button
                 type="button"
-                onClick={handleToggleAutoRoll}
-                className="flex w-full items-center gap-3 px-3.5 py-3 text-left hover:bg-slate-50"
+                onClick={() => openWalletAction("send_savings")}
+                className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition hover:bg-slate-50"
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0B5ED7]">
                   <PiggyBank className="h-5 w-5" />
@@ -1258,7 +1609,11 @@ export function CustomerPwaClient() {
                 <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
               </button>
 
-              <div className="flex items-center gap-3 px-3.5 py-3">
+              <button
+                type="button"
+                onClick={() => openWalletAction("send_pickup")}
+                className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition hover:bg-slate-50"
+              >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0B5ED7]">
                   <Building2 className="h-5 w-5" />
                 </span>
@@ -1271,7 +1626,7 @@ export function CustomerPwaClient() {
                   </div>
                 </div>
                 <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
-              </div>
+              </button>
             </div>
           </div>
 
@@ -1279,7 +1634,11 @@ export function CustomerPwaClient() {
             <p className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
               OTHER BANKS &amp; E-WALLETS
             </p>
-            <div className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-3 shadow-xs">
+            <button
+              type="button"
+              onClick={() => openWalletAction("send_instapay")}
+              className="flex w-full items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-3 text-left shadow-xs transition hover:bg-slate-50"
+            >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
                 <Landmark className="h-5 w-5" />
               </span>
@@ -1292,7 +1651,7 @@ export function CustomerPwaClient() {
                 </div>
               </div>
               <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
-            </div>
+            </button>
           </div>
 
           {/* Pawn Redemption Bridge */}
@@ -1356,6 +1715,7 @@ export function CustomerPwaClient() {
           )}
         </div>
         {depositConfirmModal}
+        {walletActionModal}
       </main>
     );
   }
