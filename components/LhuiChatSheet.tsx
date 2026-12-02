@@ -11,8 +11,10 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
+  History,
   ImagePlus,
   Send,
+  SquarePen,
   Volume2,
   X,
 } from "lucide-react";
@@ -76,9 +78,18 @@ interface PendingImage {
   fileName: string;
 }
 
+interface SavedChatThread {
+  id: string;
+  title: string;
+  updatedAt: string;
+  messages: ChatMessage[];
+}
+
 const MAX_MESSAGES = 20;
+const MAX_THREADS = 10;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const CHAT_STORAGE_PREFIX = "lhui.chat.";
+const HISTORY_STORAGE_PREFIX = "lhui.chat.history.";
 
 // In-memory session cache so closing the sheet or switching routes never loses messages
 // (including uploaded image previews), backed by sessionStorage for full reloads.
@@ -86,6 +97,54 @@ const memoryChatCache: Record<"customer" | "staff", ChatMessage[]> = {
   customer: [],
   staff: [],
 };
+
+const memoryHistoryCache: Record<"customer" | "staff", SavedChatThread[]> = {
+  customer: [],
+  staff: [],
+};
+
+function readStoredHistory(mode: "customer" | "staff"): SavedChatThread[] {
+  if (memoryHistoryCache[mode].length > 0) {
+    return memoryHistoryCache[mode];
+  }
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = sessionStorage.getItem(`${HISTORY_STORAGE_PREFIX}${mode}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      const valid = parsed.slice(0, MAX_THREADS) as SavedChatThread[];
+      memoryHistoryCache[mode] = valid;
+      return valid;
+    }
+  } catch {
+    // Ignore
+  }
+  return [];
+}
+
+function writeStoredHistory(
+  mode: "customer" | "staff",
+  threads: SavedChatThread[]
+) {
+  const trimmed = threads.slice(0, MAX_THREADS);
+  memoryHistoryCache[mode] = trimmed;
+  if (typeof window === "undefined") return;
+  const key = `${HISTORY_STORAGE_PREFIX}${mode}`;
+  try {
+    sessionStorage.setItem(key, JSON.stringify(trimmed));
+  } catch {
+    try {
+      const compact = trimmed.map((t) => ({
+        ...t,
+        messages: t.messages.map(({ imagePreview: _img, ...rest }) => rest),
+      }));
+      sessionStorage.setItem(key, JSON.stringify(compact));
+    } catch {
+      // Ignore
+    }
+  }
+}
 
 function readStoredMessages(mode: "customer" | "staff"): ChatMessage[] {
   if (memoryChatCache[mode].length > 0) {
@@ -130,9 +189,11 @@ function writeStoredMessages(
 
 function clearStoredMessages(mode: "customer" | "staff") {
   memoryChatCache[mode] = [];
+  memoryHistoryCache[mode] = [];
   if (typeof window === "undefined") return;
   try {
     sessionStorage.removeItem(`${CHAT_STORAGE_PREFIX}${mode}`);
+    sessionStorage.removeItem(`${HISTORY_STORAGE_PREFIX}${mode}`);
   } catch {
     // Ignore
   }
@@ -160,6 +221,10 @@ export function LhuiChatPanel({
   const [messages, setMessages] = useState<ChatMessage[]>(() =>
     readStoredMessages(mode)
   );
+  const [historyThreads, setHistoryThreads] = useState<SavedChatThread[]>(() =>
+    readStoredHistory(mode)
+  );
+  const [showHistory, setShowHistory] = useState(false);
   const [input, setInput] = useState("");
   const [pendingImage, setPendingImage] = useState<PendingImage | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -190,16 +255,59 @@ export function LhuiChatPanel({
     writeStoredMessages(mode, messages);
   }, [mode, messages]);
 
+  useEffect(() => {
+    writeStoredHistory(mode, historyThreads);
+  }, [mode, historyThreads]);
+
   // Clear session history on Reset Demo event
   useEffect(() => {
     const onReset = () => {
       clearStoredMessages("customer");
       clearStoredMessages("staff");
       setMessages([]);
+      setHistoryThreads([]);
+      setShowHistory(false);
     };
     window.addEventListener("lhui:reset", onReset);
     return () => window.removeEventListener("lhui:reset", onReset);
   }, []);
+
+  const archiveCurrentIfNeeded = useCallback(
+    (currentMsgs: ChatMessage[]) => {
+      if (currentMsgs.length === 0) return;
+      const firstUser = currentMsgs.find((m) => m.role === "user");
+      const title = (firstUser?.text || "Chat with Lhui").slice(0, 48);
+      const timeLabel = new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      const entry: SavedChatThread = {
+        id: `thread-${Date.now()}`,
+        title,
+        updatedAt: timeLabel,
+        messages: currentMsgs,
+      };
+      setHistoryThreads((prev) => [entry, ...prev].slice(0, MAX_THREADS));
+    },
+    []
+  );
+
+  const handleNewChat = () => {
+    archiveCurrentIfNeeded(messages);
+    setMessages([]);
+    setPendingImage(null);
+    setUploadError(null);
+    setShowHistory(false);
+  };
+
+  const handleOpenThread = (thread: SavedChatThread) => {
+    if (messages.length > 0) {
+      archiveCurrentIfNeeded(messages);
+    }
+    setHistoryThreads((prev) => prev.filter((t) => t.id !== thread.id));
+    setMessages(thread.messages);
+    setShowHistory(false);
+  };
 
   const currentScreen: LhuiScreenId = useMemo(() => {
     if (mode === "staff") return "staff";
@@ -485,33 +593,107 @@ export function LhuiChatPanel({
       }
     >
       {/* Header */}
-      <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
-        <div className="flex items-center gap-2.5">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-3.5 py-3">
+        <div className="flex min-w-0 items-center gap-2.5">
           <LhuiMascotFace size={36} className="animate-lhui-bob" />
-          <div>
-            <p className="text-sm font-bold text-slate-900">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold text-slate-900">
               {mode === "staff" ? "Lhui Teller Copilot" : "Tanungin si Lhui"}
             </p>
-            <p className="text-xs text-slate-500">
+            <p className="truncate text-[11px] text-slate-500">
               {mode === "staff"
                 ? "Short scripts you can read aloud"
-                : "Estimate lang. Pawn ticket ang opisyal na basehan."}
+                : "Estimate lang. Pawn ticket ang opisyal."}
             </p>
           </div>
         </div>
-        {onClose && (
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
-            onClick={onClose}
-            aria-label="Isara ang chat"
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100"
+            onClick={() => setShowHistory((p) => !p)}
+            aria-label="Previous chats"
+            title="Previous chats"
+            className={`relative flex h-9 w-9 items-center justify-center rounded-xl transition ${
+              showHistory
+                ? "bg-blue-50 text-[#0B5ED7]"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
           >
-            <X className="h-5 w-5" />
+            <History className="h-4 w-4" />
+            {historyThreads.length > 0 && (
+              <span className="absolute right-1 top-1 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-[#0B5ED7] px-0.5 text-[9px] font-bold text-white">
+                {historyThreads.length}
+              </span>
+            )}
           </button>
-        )}
+          <button
+            type="button"
+            onClick={handleNewChat}
+            aria-label="New chat"
+            title="New chat"
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100"
+          >
+            <SquarePen className="h-4 w-4" />
+          </button>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Isara ang chat"
+              className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Messages Area */}
+      {/* Previous Chats Panel OR Active Messages Area */}
+      {showHistory ? (
+        <div className="flex-1 space-y-2.5 overflow-y-auto px-4 py-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Previous Chats ({historyThreads.length})
+            </p>
+            <button
+              type="button"
+              onClick={handleNewChat}
+              className="inline-flex items-center gap-1 rounded-full bg-[#0B5ED7] px-3 py-1 text-xs font-semibold text-white hover:bg-[#003876]"
+            >
+              <SquarePen className="h-3 w-3" />
+              <span>New Chat</span>
+            </button>
+          </div>
+
+          {historyThreads.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-5 text-center text-xs text-slate-500">
+              Wala pang nakaraang chat. Pindutin ang New Chat kapag tapos na sa
+              usapan para ma-save ito rito.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {historyThreads.map((thread) => (
+                <button
+                  key={thread.id}
+                  type="button"
+                  onClick={() => handleOpenThread(thread)}
+                  className="flex w-full items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left shadow-xs transition hover:border-[#0B5ED7] hover:bg-blue-50/40"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-slate-900">
+                      {thread.title}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      {thread.messages.length} messages • {thread.updatedAt}
+                    </p>
+                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
       <div
         ref={listRef}
         className={`flex-1 space-y-3 overflow-y-auto px-4 py-4 ${
@@ -592,6 +774,7 @@ export function LhuiChatPanel({
           </div>
         )}
       </div>
+      )}
 
       {/* Contextual Quick Reply Chips */}
       <div className="flex shrink-0 flex-wrap gap-1.5 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5">

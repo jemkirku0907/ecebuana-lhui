@@ -246,6 +246,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem("lhui.account.v1");
       sessionStorage.removeItem("lhui.chat.customer");
       sessionStorage.removeItem("lhui.chat.staff");
+      sessionStorage.removeItem("lhui.chat.history.customer");
+      sessionStorage.removeItem("lhui.chat.history.staff");
       window.dispatchEvent(new CustomEvent("lhui:reset"));
     } catch {
       // Ignore
