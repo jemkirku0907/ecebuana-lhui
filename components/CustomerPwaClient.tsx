@@ -5,18 +5,26 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
+  AlertTriangle,
+  Award,
   Building2,
   Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  Eye,
+  EyeOff,
+  Gem,
+  Home,
   Landmark,
+  MessageSquare,
   PiggyBank,
-  Plus,
+  PlusCircle,
+  QrCode,
   Receipt,
   RotateCcw,
+  Send,
   ShieldCheck,
   Smartphone,
   Sparkles,
@@ -41,8 +49,7 @@ import { getDictionary, interpolate } from "@/lib/i18n";
 import { apiUrl } from "@/lib/basePath";
 
 type ScreenView = "home" | "send" | "truecost" | "plan" | "pass";
-type AccountTab = "wallet" | "savings" | "pawn";
-type SmsTab = "3d" | "1d" | "due";
+type AccountTab = "wallet" | "savings";
 
 export function CustomerPwaClient() {
   const searchParams = useSearchParams();
@@ -64,7 +71,9 @@ export function CustomerPwaClient() {
   });
 
   const [accountTab, setAccountTab] = useState<AccountTab>("wallet");
+  const [hideBalance, setHideBalance] = useState<boolean>(false);
   const [locale, setLocale] = useState<SupportedLocale>("tl");
+  const [smsLocale, setSmsLocale] = useState<"tl" | "ceb">("ceb");
   const [ticket, setTicket] = useState<PawnTicketDemo>(MARITES_TICKET);
   const [walletBalance, setWalletBalance] = useState<number>(1000);
   const [savingsBalance, setSavingsBalance] = useState<number>(3047.78);
@@ -73,7 +82,8 @@ export function CustomerPwaClient() {
   );
   const [apply24kDiscount, setApply24kDiscount] = useState<boolean>(true);
   const [incomeAck, setIncomeAck] = useState<boolean>(false);
-  const [smsTab, setSmsTab] = useState<SmsTab>("3d");
+  const [autoRollMicro, setAutoRollMicro] = useState<boolean>(true);
+  const [speaking, setSpeaking] = useState<boolean>(false);
   const [depositToast, setDepositToast] = useState<string | null>(null);
   const [showRepChecklist, setShowRepChecklist] = useState<boolean>(false);
   const [repChecked, setRepChecked] = useState<[boolean, boolean, boolean]>([
@@ -209,13 +219,11 @@ export function CustomerPwaClient() {
     syncPassToServer(next);
   };
 
-  const handleToggleMicroSavings = () => {
-    const enrolled = !ticket.microSavingsEnrolled;
-    const next = { ...ticket, microSavingsEnrolled: enrolled };
+  const handleToggleAutoRoll = () => {
+    const nextVal = !autoRollMicro;
+    setAutoRollMicro(nextVal);
+    const next = { ...ticket, microSavingsEnrolled: nextVal };
     setTicket(next);
-    if (enrolled) {
-      setSavingsBalance((prev) => prev + 50);
-    }
     syncPassToServer(next);
   };
 
@@ -246,6 +254,8 @@ export function CustomerPwaClient() {
   };
 
   const speakSummary = (text: string) => {
+    setSpeaking(true);
+    setTimeout(() => setSpeaking(false), 2200);
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
@@ -254,55 +264,48 @@ export function CustomerPwaClient() {
     window.speechSynthesis.speak(utterance);
   };
 
-  const smsText = useMemo(() => {
-    const vars = {
-      dueDate: ticket.dueDateLabel,
-      remaining: formatPeso(progress.remainingAmount),
-      item: ticket.itemName,
-      passCode: ticket.passCode,
-      branch: ticket.branchName,
-    };
-    if (smsTab === "3d") return interpolate(t.smsBody3Days, vars);
-    if (smsTab === "1d") return interpolate(t.smsBody1Day, vars);
-    return interpolate(t.smsBodyDue, vars);
-  }, [smsTab, t, ticket, progress.remainingAmount]);
+  const milestoneRemaining = activePlan.dailyAmount * 3;
+  const milestoneSmsText =
+    smsLocale === "ceb"
+      ? `Maayong buntag Ate Marites! 3 ka adlaw na lang, ${formatPeso(milestoneRemaining)} na lang ang kuwang para matubos ang imong ${ticket.itemName} sa Dec 17!`
+      : `Magandang umaga Ate Marites! 3 araw na lang, ${formatPeso(milestoneRemaining)} na lang ang kulang para matubos ang ${ticket.itemName} mo sa Dec 17!`;
 
   /* =========================================================================
-     SCREEN 01 — eCebuana 2.0 Home (Apple HIG)
+     SCREEN 01 — eCebuana 2.0 Home (Apple HIG + Docked Bottom Nav)
      ========================================================================= */
   if (view === "home") {
     return (
-      <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col justify-between bg-[#F2F2F7] px-5 pb-6 pt-5">
-        <div className="space-y-4">
-          {/* Brand Top Bar (Figma 1:11) */}
-          <header className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="flex h-[30px] w-[30px] items-center justify-center rounded-[8px] bg-[#073866] text-[17px] font-bold text-white">
+      <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col bg-[#F4F6F9]">
+        {/* Top White Header */}
+        <header className="shrink-0 bg-white px-5 pb-3 pt-4 border-b border-slate-100">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#003876] text-sm font-bold text-white shadow-xs">
                 C
               </div>
-              <span className="text-[20px] font-bold tracking-[-0.5px] text-[#073866]">
+              <span className="text-lg font-bold tracking-tight text-[#003876]">
                 eCebuana
               </span>
             </div>
 
             <Link
               href={`/card/${ticket.cardId}?p=${points24k}&q=${ticket.queueNumber}`}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5EA] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#1C1C1E] active:opacity-80 tabular-nums"
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-slate-800 active:opacity-80 tabular-nums"
             >
-              <span className="h-[7px] w-[7px] rounded-full bg-[#F5B700]" />
+              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
               <span>24K • {points24k} pts</span>
             </Link>
-          </header>
+          </div>
 
-          {/* Account Segmented Control (Figma 1:20) */}
-          <div className="grid grid-cols-3 gap-[2px] rounded-[10px] bg-[#E5E5EA] p-[3px] text-[12px]">
+          {/* Strictly My Wallet | My Savings Segmented Switcher */}
+          <div className="mt-3 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
             <button
               type="button"
               onClick={() => setAccountTab("wallet")}
-              className={`rounded-[8px] py-[7px] font-semibold transition ${
+              className={`rounded-lg py-1.5 transition ${
                 accountTab === "wallet"
-                  ? "bg-white text-[#1C1C1E] shadow-xs"
-                  : "font-medium text-[#636366]"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-500"
               }`}
             >
               My Wallet
@@ -310,169 +313,147 @@ export function CustomerPwaClient() {
             <button
               type="button"
               onClick={() => setAccountTab("savings")}
-              className={`rounded-[8px] py-[7px] font-semibold transition ${
+              className={`rounded-lg py-1.5 transition ${
                 accountTab === "savings"
-                  ? "bg-white text-[#1C1C1E] shadow-xs"
-                  : "font-medium text-[#636366]"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-500"
               }`}
             >
               My Savings
             </button>
-            <button
-              type="button"
-              onClick={() => setView("truecost")}
-              className="rounded-[8px] py-[7px] font-semibold text-[#0B63B2] transition active:bg-white/60"
-            >
-              Lhui Pawn
-            </button>
           </div>
+        </header>
 
-          {/* eCebuana Wallet Hero Card (Figma 1:27) */}
-          <section className="ecebuana-hero-card flex h-[168px] flex-col justify-between rounded-[24px] px-[22px] pb-[18px] pt-5 text-white">
-            <div className="flex items-center justify-between text-[12px] text-[#C5E1FA]">
-              <span className="font-medium">
-                {accountTab === "savings"
-                  ? "Micro Savings (#LahatKasama)"
-                  : "Wallet Balance"}
-              </span>
-              <span className="tracking-[1px] tabular-nums">•••• 0042</span>
+        {/* Scrollable Content */}
+        <div className="flex-1 space-y-3.5 px-4 py-3.5">
+          {/* Hero Balance Card with Eye/EyeOff Toggle & ₱ Currency */}
+          <section className="rounded-2xl bg-gradient-to-br from-[#003876] to-[#0B5ED7] p-4 text-white shadow-md">
+            <div className="flex items-center justify-between text-xs text-blue-100">
+              <div className="flex items-center gap-1.5">
+                <span>
+                  {accountTab === "wallet"
+                    ? "Wallet Balance"
+                    : "Micro Savings Balance"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setHideBalance((prev) => !prev)}
+                  aria-label="Toggle balance visibility"
+                  className="rounded p-0.5 hover:bg-white/10"
+                >
+                  {hideBalance ? (
+                    <EyeOff className="h-3.5 w-3.5" />
+                  ) : (
+                    <Eye className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
+              <span className="font-mono text-[11px] opacity-90">•••• 0042</span>
             </div>
 
-            <p className="text-[34px] font-bold leading-none tracking-[-0.8px] text-white tabular-nums">
-              PHP{" "}
-              {(accountTab === "savings"
-                ? savingsBalance
-                : walletBalance
-              ).toLocaleString("en-PH", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
+            <p className="mb-3 mt-2 text-3xl font-bold tracking-tight tabular-nums">
+              {hideBalance
+                ? "₱ ••••••"
+                : formatPesoExact(
+                    accountTab === "wallet" ? walletBalance : savingsBalance
+                  )}
             </p>
 
-            <div className="flex items-center justify-between border-t border-[#2E7CC4]/70 pt-2.5 text-[12px]">
-              <span className="font-medium text-white">
-                VISA • View Virtual Card ›
-              </span>
-              <span className="text-[11px] font-semibold text-[#F5B700] tabular-nums">
-                {accountTab === "savings"
-                  ? "0 maintaining"
+            <div className="flex items-center justify-between border-t border-white/15 pt-2.5 text-xs">
+              <span className="text-blue-100">VISA • View Virtual Card ›</span>
+              <span className="font-semibold text-amber-300 tabular-nums">
+                {hideBalance
+                  ? "Savings: ₱••••"
                   : `Savings: ${formatPesoExact(savingsBalance)}`}
               </span>
             </div>
           </section>
 
-          {/* Quick Actions 2x3 Card (Figma 1:35) */}
-          <section className="rounded-[22px] bg-white p-4">
+          {/* Quick Actions 2x3 Card */}
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
             <div className="grid grid-cols-3 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setView("send")}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-[16px] bg-[#F2F2F7] px-2 py-3 active:bg-[#E5E5EA]"
-              >
-                <span className="flex h-[26px] w-[26px] items-center justify-center rounded-[8px] bg-[#0B63B2] text-white">
-                  <Plus className="h-3.5 w-3.5" />
-                </span>
-                <span className="text-[12px] font-medium text-[#1C1C1E]">
-                  Cash In
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setView("pass")}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-[16px] bg-[#F2F2F7] px-2 py-3 active:bg-[#E5E5EA]"
-              >
-                <span className="flex h-[26px] w-[26px] items-center justify-center rounded-[8px] bg-[#0B63B2] text-white">
-                  <ArrowDownLeft className="h-3.5 w-3.5" />
-                </span>
-                <span className="text-[12px] font-medium text-[#1C1C1E]">
-                  Receive
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setView("send")}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-[16px] bg-[#F2F2F7] px-2 py-3 active:bg-[#E5E5EA]"
-              >
-                <span className="flex h-[26px] w-[26px] items-center justify-center rounded-[8px] bg-[#0B63B2] text-white">
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                </span>
-                <span className="text-[12px] font-medium text-[#1C1C1E]">
-                  Send Money
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setView("send")}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-[16px] bg-[#F2F2F7] px-2 py-3 active:bg-[#E5E5EA]"
-              >
-                <span className="flex h-[26px] w-[26px] items-center justify-center rounded-[8px] bg-[#073866] text-white">
-                  <Smartphone className="h-3.5 w-3.5" />
-                </span>
-                <span className="text-[12px] font-medium text-[#1C1C1E]">
-                  Buy Load
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setView("send")}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-[16px] bg-[#F2F2F7] px-2 py-3 active:bg-[#E5E5EA]"
-              >
-                <span className="flex h-[26px] w-[26px] items-center justify-center rounded-[8px] bg-[#073866] text-white">
-                  <Receipt className="h-3.5 w-3.5" />
-                </span>
-                <span className="text-[12px] font-medium text-[#1C1C1E]">
-                  Pay Bills
-                </span>
-              </button>
-
-              {/* Lhui Pawn Featured (Figma 1:53) */}
-              <button
-                type="button"
-                onClick={() => setView("truecost")}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-[16px] border-[1.5px] border-[#0B63B2] bg-[#EDF5FC] px-2 py-3 active:opacity-85"
-              >
-                <span className="flex h-[26px] w-[26px] items-center justify-center rounded-[8px] bg-[#F5B700] text-[#073866]">
-                  <Sparkles className="h-3.5 w-3.5" />
-                </span>
-                <span className="text-[12px] font-bold text-[#073866]">
-                  Lhui Pawn
-                </span>
-              </button>
+              {(
+                [
+                  { label: "Cash In", icon: PlusCircle, target: "send", highlight: false },
+                  { label: "Receive", icon: QrCode, target: "pass", highlight: false },
+                  { label: "Send Money", icon: Send, target: "send", highlight: false },
+                  { label: "Buy Load", icon: Smartphone, target: "send", highlight: false },
+                  { label: "Pay Bills", icon: Receipt, target: "send", highlight: false },
+                  { label: "Lhui Pawn", icon: Gem, target: "truecost", highlight: true },
+                ] as const
+              ).map((action) => {
+                const Icon = action.icon;
+                return (
+                  <button
+                    key={action.label}
+                    type="button"
+                    onClick={() => setView(action.target)}
+                    className={`flex flex-col items-center justify-center rounded-xl p-2.5 transition ${
+                      action.highlight
+                        ? "border border-[#0B5ED7] bg-amber-50/80 text-[#003876]"
+                        : "border border-transparent bg-slate-50 text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    <span
+                      className={`mb-1.5 flex h-9 w-9 items-center justify-center rounded-xl ${
+                        action.highlight
+                          ? "bg-amber-400 text-[#003876]"
+                          : "bg-blue-50 text-[#0B5ED7]"
+                      }`}
+                    >
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <span className="text-xs font-medium">{action.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </section>
 
-          {/* Active Pawn Tracker Card (Figma 1:56) */}
+          {/* Active Pawn Status Card */}
           <button
             type="button"
             onClick={() => setView("truecost")}
-            className="flex w-full items-center justify-between rounded-[20px] bg-white px-[18px] py-4 text-left active:bg-[#FAFAFC]"
+            className="w-full rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition hover:border-[#0B5ED7]"
           >
-            <div className="space-y-[3px]">
-              <p className="text-[11px] font-bold tracking-[0.4px] text-[#0B63B2]">
-                ACTIVE PAWN • QUEUE {ticket.queueNumber}
-              </p>
-              <p className="text-[15px] font-semibold text-[#1C1C1E]">
-                {ticket.itemName}
-              </p>
-              <p className="text-[12px] text-[#636366] tabular-nums">
-                {formatPeso(progress.remainingAmount)} left • {ticket.daysLeft} days
-                to redeem ({ticket.renewals} renewals)
-              </p>
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#0B5ED7]">
+                ACTIVE PAWN • TUBOS PLAN
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+                <Clock className="h-3 w-3" />
+                {ticket.daysLeft} days left
+              </span>
             </div>
-            <ChevronRight className="h-5 w-5 shrink-0 text-[#C7C7CC]" />
+            <div className="flex items-center justify-between">
+              <div className="min-w-0 flex-1 pr-2">
+                <div className="text-sm font-bold text-slate-900">
+                  {ticket.itemName}
+                </div>
+                <div className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                  <span className="font-semibold text-slate-800">
+                    {formatPeso(progress.remainingAmount)} left
+                  </span>{" "}
+                  • {formatPeso(progress.savedAmount)} ipon saved ({ticket.renewals}{" "}
+                  renewals)
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+            </div>
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-[#0B5ED7] transition-all"
+                style={{ width: `${progress.fundedPct}%` }}
+              />
+            </div>
           </button>
 
-          {/* Subtle Demo Reset Row */}
-          <div className="flex items-center justify-between px-1 text-[11px] text-[#8E8E93]">
-            <span>Demo: Marites Santos</span>
+          <div className="flex items-center justify-between px-1 text-[11px] text-slate-400">
+            <span>Marites Santos • Demo</span>
             <button
               type="button"
               onClick={handleResetDemo}
-              className="inline-flex items-center gap-1 font-medium text-[#636366] hover:text-[#1C1C1E]"
+              className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-slate-800"
             >
               <RotateCcw className="h-3 w-3" />
               <span>Reset Demo</span>
@@ -480,338 +461,373 @@ export function CustomerPwaClient() {
           </div>
         </div>
 
-        {/* Floating iOS Pill Tab Bar (Figma 1:63) */}
+        {/* Docked Bottom Navigation Bar */}
         <nav
           aria-label="Primary Navigation"
-          className="mt-6 flex items-center justify-between rounded-full border border-[#E5E5EA] bg-white px-5 py-3 text-[12px]"
+          className="sticky bottom-0 shrink-0 border-t border-slate-200 bg-white px-3 pb-3 pt-2"
         >
-          <button
-            type="button"
-            onClick={() => setView("home")}
-            className="font-bold text-[#0B63B2]"
-          >
-            Home
-          </button>
-          <button
-            type="button"
-            onClick={() => setView("truecost")}
-            className="font-medium text-[#8E8E93] hover:text-[#1C1C1E]"
-          >
-            Lhui Pawn
-          </button>
-          <Link
-            href={`/card/${ticket.cardId}?p=${points24k}&q=${ticket.queueNumber}`}
-            className="font-medium text-[#8E8E93] hover:text-[#1C1C1E]"
-          >
-            24K NFC
-          </Link>
-          <Link
-            href="/branch"
-            className="font-medium text-[#8E8E93] hover:text-[#1C1C1E]"
-          >
-            Branch
-          </Link>
+          <div className="grid grid-cols-4 gap-1">
+            <button
+              type="button"
+              onClick={() => setView("home")}
+              className="flex flex-col items-center justify-center rounded-xl py-1 font-semibold text-[#0B5ED7]"
+            >
+              <Home className="mb-0.5 h-5 w-5" />
+              <span className="text-[11px]">Home</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("truecost")}
+              className="flex flex-col items-center justify-center rounded-xl py-1 text-slate-400 hover:text-slate-600"
+            >
+              <Gem className="mb-0.5 h-5 w-5" />
+              <span className="text-[11px]">Lhui Pawn</span>
+            </button>
+            <Link
+              href={`/card/${ticket.cardId}?p=${points24k}&q=${ticket.queueNumber}`}
+              className="flex flex-col items-center justify-center rounded-xl py-1 text-slate-400 hover:text-slate-600"
+            >
+              <Award className="mb-0.5 h-5 w-5" />
+              <span className="text-[11px]">24K NFC</span>
+            </Link>
+            <Link
+              href="/branch"
+              className="flex flex-col items-center justify-center rounded-xl py-1 text-slate-400 hover:text-slate-600"
+            >
+              <Building2 className="mb-0.5 h-5 w-5" />
+              <span className="text-[11px]">Branch</span>
+            </Link>
+          </div>
         </nav>
       </main>
     );
   }
 
   /* =========================================================================
-     SCREEN 02 — Send Money & Pawn Pay (Apple HIG)
+     SCREEN 02 — Send Money & Pawn Pay
      ========================================================================= */
   if (view === "send") {
     return (
-      <main className="mx-auto min-h-screen w-full max-w-[390px] bg-[#F2F2F7] px-5 pb-12 pt-5">
-        <header className="mb-3 flex items-center justify-between text-[#0B63B2]">
-          <button
-            type="button"
-            onClick={() => setView("home")}
-            className="inline-flex items-center gap-0.5 text-[15px] font-medium active:opacity-60"
-          >
-            <ChevronLeft className="h-4 w-4" />
-            <span>Home</span>
-          </button>
-          <span className="text-[13px] font-medium">Fees &amp; Limits</span>
+      <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col bg-[#F4F6F9]">
+        <header className="shrink-0 border-b border-slate-100 bg-white">
+          <div className="flex items-center justify-between px-4 pb-1 pt-4 text-xs font-semibold text-[#0B5ED7]">
+            <button
+              type="button"
+              onClick={() => setView("home")}
+              className="inline-flex items-center gap-0.5"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              <span>Home</span>
+            </button>
+            <span>Fees &amp; Limits</span>
+          </div>
+          <div className="px-5 pb-3.5 pt-1">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              Send Money
+            </h1>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Where do you want to send or apply funds?
+            </p>
+          </div>
         </header>
 
-        <div className="mb-4">
-          <h1 className="text-[28px] font-bold tracking-[-0.7px] text-[#1C1C1E]">
-            Send Money
-          </h1>
-          <p className="mt-0.5 text-[14px] text-[#636366]">
-            Where do you want to send or apply funds?
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          <p className="text-[11px] font-semibold tracking-[0.5px] text-[#8E8E93]">
-            ECEBUANA ACCOUNTS
-          </p>
-
-          <section className="rounded-[22px] bg-white px-[18px] py-1">
-            <ul className="divide-y divide-[#E5E5EA]">
-              <li className="flex items-center gap-3 py-3.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#EDF5FC] text-[#0B63B2]">
-                  <Wallet className="h-4 w-4" />
+        <div className="flex-1 space-y-4 px-4 py-3.5">
+          <div>
+            <p className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              ECEBUANA ACCOUNTS
+            </p>
+            <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+              <div className="flex items-center gap-3 px-3.5 py-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0B5ED7]">
+                  <Wallet className="h-5 w-5" />
                 </span>
-                <div className="flex-1">
-                  <p className="text-[15px] font-semibold text-[#1C1C1E]">
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-slate-900">
                     Other eCebuana Wallet
-                  </p>
-                  <p className="text-[12px] text-[#636366]">
-                    Instant transfer • Zero fee
-                  </p>
-                </div>
-                <ChevronRight className="h-5 w-5 text-[#C7C7CC]" />
-              </li>
-
-              <li>
-                <button
-                  type="button"
-                  onClick={handleToggleMicroSavings}
-                  className="flex w-full items-center gap-3 py-3.5 text-left active:opacity-75"
-                >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#EDF5FC] text-[#0B63B2]">
-                    <PiggyBank className="h-4 w-4" />
-                  </span>
-                  <div className="flex-1">
-                    <p className="text-[15px] font-semibold text-[#1C1C1E]">
-                      eCebuana Micro Savings
-                    </p>
-                    <p className="text-[12px] text-[#636366]">
-                      {ticket.microSavingsEnrolled
-                        ? "Enrolled (+₱50 queued • Demo)"
-                        : "Start at ₱50 • #LahatKasama savings"}
-                    </p>
                   </div>
-                  <ChevronRight className="h-5 w-5 text-[#C7C7CC]" />
-                </button>
-              </li>
-
-              <li className="flex items-center gap-3 py-3.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#EDF5FC] text-[#0B63B2]">
-                  <Building2 className="h-4 w-4" />
-                </span>
-                <div className="flex-1">
-                  <p className="text-[15px] font-semibold text-[#1C1C1E]">
-                    Cash Pickup (3,500+ Branches)
-                  </p>
-                  <p className="text-[12px] text-[#636366]">
-                    Claimable nationwide via Cebuana Lhuillier
-                  </p>
+                  <div className="truncate text-xs text-slate-500">
+                    Instant transfer • Zero fee
+                  </div>
                 </div>
-                <ChevronRight className="h-5 w-5 text-[#C7C7CC]" />
-              </li>
-            </ul>
-          </section>
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+              </div>
 
-          <p className="text-[11px] font-semibold tracking-[0.5px] text-[#8E8E93]">
-            LHUI PAWN REDEMPTION BRIDGE (NEW)
-          </p>
+              <button
+                type="button"
+                onClick={handleToggleAutoRoll}
+                className="flex w-full items-center gap-3 px-3.5 py-3 text-left hover:bg-slate-50"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0B5ED7]">
+                  <PiggyBank className="h-5 w-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-slate-900">
+                    eCebuana Micro Savings
+                  </div>
+                  <div className="truncate text-xs text-slate-500">
+                    Start at ₱50 • #LahatKasama savings
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+              </button>
 
-          {/* Pawn Partial Pay Card (Figma 1:103) */}
-          <button
-            type="button"
-            onClick={() => handlePartialIponDeposit("eCebuana Wallet")}
-            className="ecebuana-bridge-card w-full rounded-[22px] px-5 py-[18px] text-left text-white transition active:scale-[0.99]"
-          >
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-bold tracking-[0.5px] text-[#F5B700]">
-                PARTIAL IPON DEPOSIT (DEMO)
-              </span>
-              <span className="font-semibold text-[#C5E1FA]">
-                Earn +50 24K pts
-              </span>
+              <div className="flex items-center gap-3 px-3.5 py-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0B5ED7]">
+                  <Building2 className="h-5 w-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold text-slate-900">
+                    Cash Pickup (3,500+ Branches)
+                  </div>
+                  <div className="truncate text-xs text-slate-500">
+                    Claimable nationwide via Cebuana Lhuillier
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+              </div>
             </div>
-            <p className="mt-2 text-[17px] font-bold tracking-[-0.3px] text-white tabular-nums">
-              Maghulog ng +{formatPeso(activePlan.dailyAmount)} sa Tubos Plan
+          </div>
+
+          <div>
+            <p className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              OTHER BANKS &amp; E-WALLETS
             </p>
-            <p className="mt-1.5 text-[12px] leading-[17px] text-[#C5E1FA] tabular-nums">
-              Apply directly toward your {ticket.itemName} redemption balance (
-              {formatPeso(progress.remainingAmount)} left) via eCebuana Wallet,
-              GCash, or Maya.
+            <div className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-3 shadow-xs">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                <Landmark className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold text-slate-900">
+                  Send to Other Banks (InstaPay)
+                </div>
+                <div className="text-xs text-slate-500">
+                  BDO, BPI, GCash, Maya, and 50+ banks
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+            </div>
+          </div>
+
+          {/* Pawn Redemption Bridge */}
+          <div>
+            <p className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              PAWN REDEMPTION • TUBOS PLAN
             </p>
-          </button>
+            <div className="rounded-2xl bg-gradient-to-br from-[#003876] to-[#0A529E] p-4 text-white shadow-md">
+              <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold">
+                <span className="uppercase tracking-wide text-amber-300">
+                  TUBOS INSTALLMENT
+                </span>
+                <span className="rounded-full bg-white/15 px-2 py-0.5 text-white">
+                  Earn +50 24K pts
+                </span>
+              </div>
+              <div className="text-base font-bold tabular-nums">
+                Maghulog ng {formatPeso(activePlan.dailyAmount)} sa Tubos Plan
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-blue-100 tabular-nums">
+                Instant 1-tap deduction from your eCebuana Wallet (
+                {formatPesoExact(walletBalance)}) toward your{" "}
+                <span className="font-semibold text-white">{ticket.itemName}</span>{" "}
+                balance (Demo).
+              </p>
+              <div className="mt-3">
+                <div className="mb-1 flex justify-between text-[11px] text-blue-100 tabular-nums">
+                  <span>
+                    {formatPeso(progress.savedAmount)} saved of{" "}
+                    {formatPeso(progress.targetAmount)}
+                  </span>
+                  <span className="font-semibold text-amber-300">
+                    {formatPeso(progress.remainingAmount)} left
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/20">
+                  <div
+                    className="h-full rounded-full bg-amber-400 transition-all"
+                    style={{ width: `${progress.fundedPct}%` }}
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => handlePartialIponDeposit("eCebuana Wallet")}
+                className="mt-3.5 flex w-full items-center justify-center gap-1.5 rounded-xl bg-amber-400 py-2.5 text-xs font-bold text-[#003876] transition hover:bg-amber-300 tabular-nums"
+              >
+                <span>
+                  Maghulog ng {formatPeso(activePlan.dailyAmount)} Ngayon (Demo)
+                </span>
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
 
           {depositToast && (
-            <div className="flex items-center gap-2 rounded-[16px] bg-[#E8F5E9] px-4 py-3 text-[12px] font-semibold text-[#1D8A4E]">
+            <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>{depositToast}</span>
             </div>
           )}
-
-          {/* Other Banks Row (Figma 1:109) */}
-          <section className="flex items-center justify-between rounded-[18px] bg-white px-[18px] py-4">
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#F2F2F7] text-[#636366]">
-                <Landmark className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-[14px] font-semibold text-[#1C1C1E]">
-                  Send to Other Banks (InstaPay)
-                </p>
-                <p className="text-[12px] text-[#8E8E93]">
-                  BDO, BPI, GCash, Maya, and 50+ banks
-                </p>
-              </div>
-            </div>
-            <ChevronRight className="h-5 w-5 text-[#C7C7CC]" />
-          </section>
         </div>
       </main>
     );
   }
 
   /* =========================================================================
-     SCREEN 05 — Lhui True Cost (Airy Apple HIG)
+     SCREEN 05 — Lhui True Cost (Synced ₱5,368 − ₱1,500 = ₱3,868 Bridge)
      ========================================================================= */
   if (view === "truecost") {
     const trapMax = Math.max(1, costs.renewalTrapSteps[2]?.cumulativeFees ?? 3345);
     return (
-      <main className="mx-auto min-h-screen w-full max-w-[390px] bg-[#F2F2F7] px-5 pb-12 pt-5">
-        {/* Nav Bar (Figma 1:222) */}
-        <header className="mb-4 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => setView("home")}
-            className="inline-flex items-center gap-0.5 text-[15px] font-medium text-[#0B63B2] active:opacity-60"
-          >
-            <ChevronLeft className="h-4 w-4" />
-            <span>Home</span>
-          </button>
-          <h1 className="text-[16px] font-semibold text-[#1C1C1E]">
-            True Cost
-          </h1>
-          <button
-            type="button"
-            onClick={() =>
-              speakSummary(
-                `Tubusin ngayon ay ${costs.redeemToday} pesos, kasama na ang ${costs.pointsDiscount} pesos 24K discount. Nagbayad ka na ng ${costs.paidSoFarOnRenewals} pesos sa renewal pero utang mo pa rin ang ${costs.principal} pesos.`
-              )
-            }
-            className="inline-flex items-center gap-1 text-[13px] font-medium text-[#0B63B2] active:opacity-60"
-          >
-            <Volume2 className="h-3.5 w-3.5" />
-            <span>Listen</span>
-          </button>
-        </header>
-
-        <div className="space-y-5">
-          {/* Lang Segmented Control (Figma 1:227) */}
-          <div
-            role="tablist"
-            aria-label="Language"
-            className="grid grid-cols-3 gap-[2px] rounded-[10px] bg-[#E5E5EA] p-[3px] text-[12px]"
-          >
-            {(
-              [
-                { id: "tl", label: "Taglish" },
-                { id: "ceb", label: "Bisaya" },
-                { id: "en", label: "English" },
-              ] as const
-            ).map((lang) => (
-              <button
-                key={lang.id}
-                type="button"
-                role="tab"
-                aria-selected={locale === lang.id}
-                onClick={() => setLocale(lang.id)}
-                className={`rounded-[8px] py-[7px] transition ${
-                  locale === lang.id
-                    ? "bg-white font-semibold text-[#1C1C1E] shadow-xs"
-                    : "font-medium text-[#636366]"
-                }`}
-              >
-                {lang.label}
-              </button>
-            ))}
+      <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col bg-[#F4F6F9]">
+        <header className="shrink-0 border-b border-slate-100 bg-white">
+          <div className="flex items-center justify-between px-4 pb-2 pt-4">
+            <button
+              type="button"
+              onClick={() => setView("home")}
+              className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#0B5ED7]"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              <span>Home</span>
+            </button>
+            <span className="text-sm font-bold text-slate-900">True Cost</span>
+            <button
+              type="button"
+              onClick={() =>
+                speakSummary(
+                  `Gross redemption ay ${costs.redeemToday} pesos. Less ${progress.savedAmount} pesos naipon, ${progress.remainingAmount} pesos na lang ang kulang.`
+                )
+              }
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition ${
+                speaking
+                  ? "bg-[#0B5ED7] text-white"
+                  : "bg-blue-50 text-[#0B5ED7] hover:bg-blue-100"
+              }`}
+            >
+              <Volume2 className="h-3.5 w-3.5" />
+              <span>{speaking ? "Playing..." : "Listen"}</span>
+            </button>
           </div>
 
-          {/* Hero Redeem Card (Figma 1:234) */}
-          <section className="rounded-[24px] bg-white px-[22px] pb-5 pt-[22px]">
+          {/* Language Switcher */}
+          <div className="px-4 pb-2.5 pt-1">
+            <div className="grid grid-cols-3 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+              {(
+                [
+                  { id: "tl", label: "Taglish" },
+                  { id: "ceb", label: "Bisaya" },
+                  { id: "en", label: "English" },
+                ] as const
+              ).map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  onClick={() => setLocale(l.id)}
+                  className={`rounded-lg py-1 transition ${
+                    locale === l.id
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500"
+                  }`}
+                >
+                  {l.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </header>
+
+        <div className="flex-1 space-y-3 px-4 py-3">
+          {/* Synced Net Cost & Remaining Balance Bridge */}
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[12px] font-semibold text-[#8E8E93]">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                 {locale === "ceb"
                   ? "LUKATON KARON (NET)"
                   : locale === "en"
-                    ? "REDEEM TODAY (NET)"
+                    ? "NET REDEMPTION TOTAL"
                     : "TUBUSIN NGAYON (NET)"}
-              </p>
-              <span className="rounded-full bg-[#EDF5FC] px-2.5 py-1 text-[11px] font-semibold text-[#0B63B2] tabular-nums">
-                Est. Value ₱7.2k–₱8.5k
+              </span>
+              <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-[#0B5ED7] tabular-nums">
+                Est. Value ₱7.5k–₱8.5k
               </span>
             </div>
 
-            <p className="mt-3 text-[38px] font-bold leading-none tracking-[-1px] text-[#1C1C1E] tabular-nums">
-              {formatPeso(costs.redeemToday)}
-            </p>
+            <div className="mt-1 flex items-baseline justify-between">
+              <span className="text-2xl font-bold text-slate-900 tabular-nums">
+                {formatPeso(costs.redeemToday)}
+              </span>
+              <span className="text-xs text-slate-500">{ticket.itemName}</span>
+            </div>
 
-            <p className="mt-3 text-[13px] leading-[18px] text-[#636366] tabular-nums">
+            <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
               {formatPeso(costs.principal)} principal +{" "}
               {formatPeso(costs.monthlyInterest * 2)} interest +{" "}
               {formatPeso(costs.mailingFee)} mail{" "}
-              {apply24kDiscount
-                ? `− ${formatPeso(costs.pointsDiscount)} (24K Points)`
-                : ""}
+              {apply24kDiscount && (
+                <span className="font-semibold text-emerald-700">
+                  – {formatPeso(costs.pointsDiscount)} (24K Pts)
+                </span>
+              )}
             </p>
 
-            {/* Renew Comparison Pill (Figma 1:241) */}
-            <div className="mt-4 flex items-center justify-between rounded-[14px] bg-[#FFF1F0] px-3.5 py-3 text-[#D70015]">
-              <span className="text-[13px] font-semibold">
-                {locale === "ceb"
-                  ? "I-renew Karon (Utang: ₱5k gihapon)"
-                  : locale === "en"
-                    ? "Renew Today (Principal still ₱5k)"
-                    : "I-renew Ngayon (Utang: ₱5k pa rin)"}
-              </span>
-              <span className="text-[15px] font-bold tabular-nums">
-                {formatPeso(costs.renewToday)}
-              </span>
+            {/* Synced Bridge to ₱3,868 */}
+            <div className="mt-3 space-y-1 border-t border-slate-100 pt-2.5 text-xs tabular-nums">
+              <div className="flex justify-between font-medium text-emerald-700">
+                <span>
+                  {locale === "ceb"
+                    ? "Iban sa Natigom nga Ipon"
+                    : locale === "en"
+                      ? "Less Saved Tubos Ipon"
+                      : "Less Tubos Ipon Saved"}
+                </span>
+                <span>– {formatPeso(progress.savedAmount)}</span>
+              </div>
+              <div className="flex justify-between text-sm font-bold text-[#003876]">
+                <span>
+                  {locale === "ceb"
+                    ? "Kuwang na lang karon"
+                    : locale === "en"
+                      ? "Remaining Balance Today"
+                      : "Kulang na lang ngayon"}
+                </span>
+                <span>{formatPeso(progress.remainingAmount)}</span>
+              </div>
             </div>
 
-            <div className="mt-2.5 flex items-center justify-between text-[11px] text-[#8E8E93] tabular-nums">
-              <span>
-                Last Day {ticket.dueDateLabel}: {formatPeso(costs.redeemLastDay)}
-              </span>
-              <button
-                type="button"
-                onClick={() => setApply24kDiscount((p) => !p)}
-                className="font-semibold text-[#0B63B2]"
-              >
-                {apply24kDiscount ? "24K Applied" : "Apply 24K"}
-              </button>
+            <div className="mt-3 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-[11px] font-semibold text-red-700 tabular-nums">
+              {locale === "ceb"
+                ? `I-renew Karon: ${formatPeso(costs.renewToday)} (Interest + fees • Utang ${formatPeso(costs.principal)} gihapon)`
+                : locale === "en"
+                  ? `Renew Today: ${formatPeso(costs.renewToday)} (Interest + fees • Principal still ${formatPeso(costs.principal)})`
+                  : `I-renew Ngayon: ${formatPeso(costs.renewToday)} (Interest + fees • Utang ${formatPeso(costs.principal)} pa rin)`}
             </div>
           </section>
 
-          {/* Renewal Trap Card (Figma 1:244) */}
-          <section className="rounded-[24px] bg-white p-[22px]">
-            <div className="flex items-center justify-between">
-              <p className="text-[11px] font-semibold tracking-[0.5px] text-[#8E8E93]">
+          {/* Renewal Trap Meter */}
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+            <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold">
+              <span className="uppercase tracking-wider text-slate-400">
                 RENEWAL TRAP METER
-              </p>
-              <span className="text-[12px] font-semibold text-[#D70015] tabular-nums">
+              </span>
+              <span className="text-red-600 tabular-nums">
                 {ticket.renewals} Renewals Paid
               </span>
             </div>
-
-            <p className="mt-3 text-[17px] font-bold leading-[24px] tracking-[-0.3px] text-[#1C1C1E]">
+            <p className="text-sm font-bold leading-snug text-slate-900">
               {interpolate(t.renewalTrapCaption, {
                 paid: formatPeso(costs.paidSoFarOnRenewals),
                 principal: formatPeso(costs.principal),
               })}
             </p>
-
-            {/* 3 Horizontal Bars (Figma 1:249) */}
-            <div className="mt-4 space-y-3">
+            <div className="mt-3 space-y-2 text-xs">
               {costs.renewalTrapSteps.map((step) => {
                 const isNow = step.renewalCount === ticket.renewals;
-                const widthPct = Math.round((step.cumulativeFees / trapMax) * 94);
-                const fillColor =
+                const widthPct = Math.round((step.cumulativeFees / trapMax) * 100);
+                const color =
                   step.renewalCount === 1
-                    ? "bg-[#FF9500]"
+                    ? "bg-amber-500"
                     : step.renewalCount === 2
-                      ? "bg-[#FF3B30]"
-                      : "bg-[#B42318]";
+                      ? "bg-red-500"
+                      : "bg-red-800";
                 const label =
                   step.renewalCount === 1
                     ? "1st Renew"
@@ -819,30 +835,23 @@ export function CustomerPwaClient() {
                       ? "2nd (Now)"
                       : "3rd Renew";
                 return (
-                  <div
-                    key={step.renewalCount}
-                    className="flex items-center gap-2.5"
-                  >
+                  <div key={step.renewalCount} className="flex items-center gap-2">
                     <span
-                      className={`w-[66px] shrink-0 text-[12px] ${
-                        isNow
-                          ? "font-semibold text-[#1C1C1E]"
-                          : "text-[#636366]"
+                      className={`w-20 shrink-0 ${
+                        isNow ? "font-bold text-slate-900" : "text-slate-500"
                       }`}
                     >
                       {label}
                     </span>
-                    <div className="h-[10px] flex-1 overflow-hidden rounded-full bg-[#F2F2F7]">
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
                       <div
-                        className={`h-full rounded-full ${fillColor}`}
+                        className={`h-full rounded-full ${color}`}
                         style={{ width: `${widthPct}%` }}
                       />
                     </div>
                     <span
-                      className={`w-[50px] shrink-0 text-right text-[12px] tabular-nums ${
-                        isNow
-                          ? "font-bold text-[#D70015]"
-                          : "font-semibold text-[#1C1C1E]"
+                      className={`w-14 shrink-0 text-right tabular-nums ${
+                        isNow ? "font-bold text-red-600" : "text-slate-600"
                       }`}
                     >
                       {formatPeso(step.cumulativeFees)}
@@ -852,115 +861,133 @@ export function CustomerPwaClient() {
               })}
             </div>
           </section>
+        </div>
 
-          {/* Primary CTA (Figma 1:265) */}
+        {/* Sticky Bottom CTA + Regulatory Note */}
+        <footer className="sticky bottom-0 shrink-0 border-t border-slate-200 bg-white/95 px-4 pb-4 pt-2.5 backdrop-blur">
+          <p className="mb-2 text-center text-[10px] text-slate-400">
+            Estimate only — pawn ticket ang opisyal na basehan. Regulated under PD
+            114 &amp; BSP.
+          </p>
           <button
             type="button"
             onClick={() => setView("plan")}
-            className="w-full rounded-[16px] bg-[#0B63B2] px-5 py-4 text-[15px] font-semibold text-white transition active:scale-[0.99] active:opacity-90"
+            className="w-full rounded-xl bg-[#0B5ED7] py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#003876]"
           >
             {locale === "ceb"
               ? "Pagpili og Ipon Plan"
               : locale === "en"
-                ? "Choose an Ipon Plan"
+                ? "Choose Savings Plan"
                 : "Pumili ng Ipon Plan"}
           </button>
-
-          <p className="text-center text-[11px] text-[#8E8E93]">
-            Estimate only — pawn ticket ang opisyal na basehan. PD 114 &amp; BSP.
-          </p>
-        </div>
+        </footer>
       </main>
     );
   }
 
   /* =========================================================================
-     SCREEN 06 — Income Plans & Debt Guard (Airy Apple HIG)
+     SCREEN 06 — Income Plans & Contextual Income / Debt-Trap Guard
      ========================================================================= */
   if (view === "plan") {
-    const planLabel =
+    const confirmLabel =
       ticket.selectedPlan === "light"
-        ? "Light"
-        : ticket.selectedPlan === "balanced"
-          ? "Balanced"
-          : "Fast";
+        ? `Simulan ang Light Plan (${formatPeso(180)}/araw)`
+        : ticket.selectedPlan === "fast"
+          ? `Simulan ang Fast Plan (${formatPeso(450)}/araw)`
+          : `Simulan ang Balanced Plan (${formatPeso(260)}/araw)`;
 
     return (
-      <main className="mx-auto min-h-screen w-full max-w-[390px] bg-[#F2F2F7] px-5 pb-12 pt-5">
-        {/* Nav Bar (Figma 1:275) */}
-        <header className="mb-4 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => setView("truecost")}
-            className="inline-flex items-center gap-0.5 text-[15px] font-medium text-[#0B63B2] active:opacity-60"
-          >
-            <ChevronLeft className="h-4 w-4" />
-            <span>True Cost</span>
-          </button>
-          <h1 className="text-[16px] font-semibold text-[#1C1C1E]">
-            Ipon Plan
-          </h1>
-          <button
-            type="button"
-            onClick={() =>
-              speakSummary(
-                `Base sa kita mo na ${ticket.dailyIncome} pesos kada araw, mas ligtas ang Balanced Plan na 260 pesos per day kaysa Fast Plan.`
-              )
-            }
-            className="inline-flex items-center gap-1 text-[13px] font-medium text-[#0B63B2] active:opacity-60"
-          >
-            <Volume2 className="h-3.5 w-3.5" />
-            <span>Listen</span>
-          </button>
+      <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col bg-[#F4F6F9]">
+        <header className="shrink-0 border-b border-slate-100 bg-white">
+          <div className="flex items-center justify-between px-4 pb-2.5 pt-4">
+            <button
+              type="button"
+              onClick={() => setView("truecost")}
+              className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#0B5ED7]"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              <span>True Cost</span>
+            </button>
+            <span className="text-sm font-bold text-slate-900">Ipon Plan</span>
+            <button
+              type="button"
+              onClick={() =>
+                speakSummary(
+                  `Base sa kita mo na ${ticket.dailyIncome} pesos kada araw, mas ligtas ang Balanced Plan na 260 pesos per day para buo ang tubos sa Dec 17.`
+                )
+              }
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition ${
+                speaking
+                  ? "bg-[#0B5ED7] text-white"
+                  : "bg-blue-50 text-[#0B5ED7] hover:bg-blue-100"
+              }`}
+            >
+              <Volume2 className="h-3.5 w-3.5" />
+              <span>{speaking ? "Playing..." : "Listen"}</span>
+            </button>
+          </div>
         </header>
 
-        <div className="space-y-[18px]">
-          {/* Debt-Trap Guard Banner (Figma 1:280) */}
-          <section className="rounded-[20px] bg-[#FFF1F0] px-[18px] py-4">
-            <div className="flex items-center justify-between text-[#D70015]">
-              <span className="text-[12px] font-bold">DEBT-TRAP GUARD</span>
-              <span className="text-[11px] font-medium tabular-nums">
-                &gt;50% income + {ticket.renewals} renewals
-              </span>
-            </div>
-            <p className="mt-1.5 text-[13px] leading-[19px] text-[#1C1C1E]">
-              {locale === "ceb"
-                ? "Bug-at ra kaayo ang Fast Plan (56% sa imong adlaw-adlaw nga kita). Mas luwas ang Balanced Plan aron dili makuwangan sa puhunan."
-                : locale === "en"
-                  ? "The Fast Plan is too heavy (56% of your daily income). The Balanced Plan is safer so your daily working capital stays protected."
-                  : "Masyadong mabigat ang Fast Plan (56% ng daily kita mo). Mas ligtas ang Balanced Plan para hindi kapusin sa puhunan."}
-            </p>
-
-            {risk.requiresIncomeAck && (
-              <div className="mt-3">
+        <div className="flex-1 space-y-3 px-4 py-3">
+          {/* Contextual Income Guard / Debt-Trap Guard */}
+          {ticket.selectedPlan === "fast" ? (
+            <section className="rounded-2xl border border-red-200 bg-red-50 p-3.5">
+              <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-red-700">
+                <span className="inline-flex items-center gap-1">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  DEBT-TRAP GUARD
+                </span>
+                <span>&gt;50% kita + {ticket.renewals} renewals</span>
+              </div>
+              <p className="text-xs leading-snug text-red-900">
+                Masyadong mabigat ang{" "}
+                <strong>Fast Plan (56% ng ₱800/day kita)</strong>. Baka kapusin
+                ang sari-sari puhunan mo at mauwi ulit sa renewal.
+              </p>
+              <div className="mt-2.5">
                 {!incomeAck ? (
                   <button
                     type="button"
                     onClick={() => setIncomeAck(true)}
-                    className="inline-flex items-center gap-1.5 rounded-[12px] bg-[#D70015] px-3.5 py-2 text-[12px] font-semibold text-white active:opacity-85"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-semibold text-white"
                   >
                     <Check className="h-3.5 w-3.5" />
-                    <span>{t.acknowledgeButton}</span>
+                    <span>Naiintindihan ko</span>
                   </button>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1D8A4E]">
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    <span>{t.acknowledgedBadge}</span>
+                    <span>Naunawaan ng user</span>
                   </span>
                 )}
               </div>
-            )}
-          </section>
+            </section>
+          ) : (
+            <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5">
+              <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-emerald-800">
+                <span className="inline-flex items-center gap-1">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  INCOME GUARD ACTIVE
+                </span>
+                <span>Ligtas sa puhunan</span>
+              </div>
+              <p className="text-xs leading-snug text-emerald-900">
+                Pinoprotektahan ng{" "}
+                <strong>Balanced Plan (33% ng ₱800/day kita)</strong> ang daily
+                puhunan mo habang buo ang tubos bago mag-Dec 20.
+              </p>
+            </section>
+          )}
 
-          <p className="text-[11px] font-semibold tracking-[0.5px] text-[#8E8E93] tabular-nums">
+          <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 tabular-nums">
             BASE SA KITA MO: {formatPeso(ticket.dailyIncome)} / DAY • TARGET{" "}
-            {formatPeso(costs.redeemToday)}
+            {formatPeso(progress.remainingAmount)}
           </p>
 
-          {/* 3 Stacked Airy Plan Cards (Figma 1:286, 1:291, 1:296) */}
-          <div className="space-y-3.5">
+          {/* 3 Radio Plan Cards */}
+          <div className="space-y-2.5">
             {plans.map((plan) => {
-              const selected = plan.id === ticket.selectedPlan;
+              const isSelected = ticket.selectedPlan === plan.id;
               const isFast = plan.id === "fast";
               const isLight = plan.id === "light";
 
@@ -970,283 +997,280 @@ export function CustomerPwaClient() {
                   ? `Fast — ${formatPeso(plan.dailyAmount)} / day`
                   : `Balanced — ${formatPeso(plan.dailyAmount)} / day`;
 
-              const statusText = selected
-                ? `Selected • ${plan.incomePct}%`
-                : isLight
-                  ? `${plan.incomePct}% • Safe`
-                  : isFast
-                    ? `${plan.incomePct}% • High Risk`
-                    : `${plan.incomePct}% • Recommended`;
-
-              const description = isLight
-                ? "Magaan sa bulsa, pero 30 araw (kailangan ng top-up bago Dec 20)."
+              const badge = isLight
+                ? `${plan.incomePct}% • Safe`
                 : isFast
-                  ? "Lampas sa 50% ng daily kita — risky sa puhunan."
-                  : `Tabi ng ${formatPeso(plan.dailyAmount)}/araw + ${formatPeso(
+                  ? `${plan.incomePct}% • High Risk`
+                  : `Recommended • ${plan.incomePct}%`;
+
+              const badgeClass = isLight
+                ? "bg-emerald-50 text-emerald-700"
+                : isFast
+                  ? "bg-red-50 text-red-700"
+                  : "bg-blue-50 text-[#0B5ED7]";
+
+              const desc = isLight
+                ? "22 araw • Magaan sa bulsa, pero kulang ng ₱628 sa Dec 20 deadline (kailangan ng top-up)."
+                : isFast
+                  ? "9 araw • Tapos sa Dec 11, pero lampas 50% ng daily kita — risky sa puhunan."
+                  : `15 araw × ${formatPeso(plan.dailyAmount)} (+ ${formatPeso(
                       progress.savedAmount
-                    )} ipon = Tubos sa Dec 17 bago ang deadline.`;
+                    )} ipon mo) = Buong tubos sa Dec 17 bago ang Dec 20 deadline.`;
 
               return (
                 <button
                   key={plan.id}
                   type="button"
                   onClick={() => handleSelectPlan(plan.id)}
-                  className={`w-full rounded-[20px] bg-white text-left transition ${
-                    selected
+                  className={`flex w-full items-start gap-3 rounded-2xl border bg-white p-3.5 text-left shadow-xs transition ${
+                    isSelected
                       ? isFast
-                        ? "border-2 border-[#D70015] px-[22px] py-5"
-                        : "border-2 border-[#0B63B2] px-[22px] py-5"
-                      : "px-5 py-[18px]"
+                        ? "border-red-500 ring-2 ring-red-100"
+                        : "border-[#0B5ED7] ring-2 ring-blue-100"
+                      : "border-slate-200/80 hover:border-slate-300"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`text-[16px] tabular-nums ${
-                        selected
-                          ? isFast
-                            ? "font-bold text-[#D70015]"
-                            : "font-bold text-[#0B63B2]"
-                          : isFast
-                            ? "font-medium text-[#8E8E93]"
-                            : "font-semibold text-[#1C1C1E]"
-                      }`}
-                    >
-                      {title}
-                    </span>
-                    <span
-                      className={`text-[12px] font-semibold tabular-nums ${
-                        selected && !isFast
-                          ? "text-[#0B63B2]"
-                          : isLight
-                            ? "text-[#1D8A4E]"
-                            : isFast
-                              ? "text-[#D70015]"
-                              : "text-[#0B63B2]"
-                      }`}
-                    >
-                      {statusText}
-                    </span>
-                  </div>
-                  <p
-                    className={`mt-1.5 text-[13px] leading-[18px] ${
-                      isFast && !selected ? "text-[#8E8E93]" : "text-[#636366]"
+                  <span
+                    className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${
+                      isSelected
+                        ? isFast
+                          ? "border-red-600"
+                          : "border-[#0B5ED7]"
+                        : "border-slate-300"
                     }`}
                   >
-                    {description}
-                  </p>
+                    {isSelected && (
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          isFast ? "bg-red-600" : "bg-[#0B5ED7]"
+                        }`}
+                      />
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-slate-900 tabular-nums">
+                        {title}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${badgeClass}`}
+                      >
+                        {badge}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs leading-snug text-slate-500">
+                      {desc}
+                    </p>
+                  </div>
                 </button>
               );
             })}
           </div>
 
-          {/* Quick Simulated Deposit Strip (Demo) */}
-          <div className="rounded-[18px] bg-white px-4 py-3.5">
-            <div className="flex items-center justify-between text-[12px]">
-              <span className="font-semibold text-[#1C1C1E]">
+          {/* Simulated Partial Ipon Strip (Demo) */}
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-slate-800 tabular-nums">
                 Partial Ipon ({progress.fundedPct}% •{" "}
-                <span className="tabular-nums">
-                  {formatPeso(progress.savedAmount)} /{" "}
-                  {formatPeso(progress.targetAmount)}
-                </span>
-                )
+                {formatPeso(progress.savedAmount)} /{" "}
+                {formatPeso(progress.targetAmount)})
               </span>
-              <span className="text-[11px] text-[#8E8E93]">Demo</span>
+              <span className="text-[11px] text-slate-400">Demo</span>
             </div>
-            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#F2F2F7]">
-              <div
-                className="h-full rounded-full bg-[#0B63B2] transition-all"
-                style={{ width: `${progress.fundedPct}%` }}
-              />
-            </div>
-            <div className="mt-2.5 flex items-center gap-1.5">
+            <div className="mt-2 flex flex-wrap gap-1.5">
               {(["GCash", "Maya", "eCebuana Wallet"] as const).map((ch) => (
                 <button
                   key={ch}
                   type="button"
                   disabled={risk.requiresIncomeAck && !incomeAck}
                   onClick={() => handlePartialIponDeposit(ch)}
-                  className="rounded-full bg-[#EDF5FC] px-3 py-1 text-[11px] font-semibold text-[#0B63B2] active:opacity-75 disabled:opacity-40"
+                  className="rounded-full bg-blue-50 px-3 py-1 text-[11px] font-semibold text-[#0B5ED7] hover:bg-blue-100 disabled:opacity-40"
                 >
-                  +{formatPeso(activePlan.dailyAmount)} {ch === "eCebuana Wallet" ? "eCebuana" : ch}
+                  +{formatPeso(activePlan.dailyAmount)}{" "}
+                  {ch === "eCebuana Wallet" ? "eCebuana" : ch}
                 </button>
               ))}
             </div>
             {depositToast && (
-              <p className="mt-2 text-[11px] font-medium text-[#1D8A4E]">
+              <p className="mt-2 text-[11px] font-medium text-emerald-700">
                 {depositToast}
               </p>
             )}
           </div>
+        </div>
 
-          {/* Primary CTA (Figma 1:301) */}
+        {/* Sticky Bottom Action Bar */}
+        <footer className="sticky bottom-0 shrink-0 border-t border-slate-200 bg-white/95 px-4 pb-4 pt-3 backdrop-blur">
           <button
             type="button"
             disabled={risk.requiresIncomeAck && !incomeAck}
             onClick={() => setView("pass")}
-            className="w-full rounded-[16px] bg-[#0B63B2] px-5 py-4 text-[15px] font-semibold text-white transition active:scale-[0.99] disabled:bg-[#8E8E93]/40"
+            className="w-full rounded-xl bg-[#0B5ED7] py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#003876] disabled:bg-slate-300"
           >
-            Confirm {planLabel} Plan
+            {confirmLabel}
           </button>
-        </div>
+        </footer>
       </main>
     );
   }
 
   /* =========================================================================
-     SCREEN 07 — Branch Pass, Bisaya SMS & Micro Savings (Apple HIG)
+     SCREEN 07 — Branch Pass, SMS Milestone Bubble & Auto-Roll Micro Savings
      ========================================================================= */
   return (
-    <main className="mx-auto min-h-screen w-full max-w-[390px] bg-[#F2F2F7] px-5 pb-12 pt-5">
-      {/* Nav Bar (Figma 1:310) */}
-      <header className="mb-4 flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => setView("plan")}
-          className="inline-flex items-center gap-0.5 text-[15px] font-medium text-[#0B63B2] active:opacity-60"
-        >
-          <ChevronLeft className="h-4 w-4" />
-          <span>Plan</span>
-        </button>
-        <h1 className="text-[16px] font-semibold text-[#1C1C1E]">
-          Branch Pass
-        </h1>
-        <span className="text-[13px] font-semibold text-[#1D8A4E]">Ready</span>
+    <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col bg-[#F4F6F9]">
+      <header className="shrink-0 border-b border-slate-100 bg-white">
+        <div className="flex items-center justify-between px-4 pb-2.5 pt-4">
+          <button
+            type="button"
+            onClick={() => setView("plan")}
+            className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#0B5ED7]"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            <span>Plan</span>
+          </button>
+          <span className="text-sm font-bold text-slate-900">Branch Pass</span>
+          <button
+            type="button"
+            onClick={() => setView("home")}
+            className="rounded-lg px-2 py-1 text-xs font-bold text-[#0B5ED7] hover:bg-blue-50"
+          >
+            Done
+          </button>
+        </div>
       </header>
 
-      <div className="space-y-[18px]">
-        {/* Handoff Pass Card (Figma 1:315) */}
-        <section className="flex flex-col items-center rounded-[24px] bg-white px-[22px] pb-5 pt-[22px]">
-          <div className="flex w-full items-center justify-between">
-            <span className="text-[12px] font-bold tracking-[0.5px] text-[#073866]">
+      <div className="flex-1 space-y-3 px-4 py-3 pb-10">
+        {/* QR Redemption Pass */}
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-4 text-center shadow-xs">
+          <div className="mb-2.5 flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#003876]">
               ECEBUANA HANDOFF PASS
             </span>
-            <span className="rounded-full bg-[#E8F5E9] px-2.5 py-1 text-[11px] font-semibold text-[#1D8A4E] tabular-nums">
-              Queue {ticket.queueNumber}
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 tabular-nums">
+              Queue #{ticket.queueNumber} • Ready
             </span>
           </div>
 
-          <div className="mt-4 flex h-[120px] w-[120px] items-center justify-center rounded-[16px] bg-[#F2F2F7] p-2.5">
+          <div className="inline-flex rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
             <QRCodeSVG
               value={`https://ecebuana-lhui.vercel.app/branch?code=${ticket.passCode}`}
-              size={98}
-              bgColor="#F2F2F7"
-              fgColor="#1C1C1E"
+              size={116}
+              fgColor="#0F172A"
             />
           </div>
 
-          <p className="mt-3.5 font-mono text-[26px] font-bold tracking-[2.5px] text-[#1C1C1E] tabular-nums">
+          <div className="mt-2.5 font-mono text-xl font-bold tracking-widest text-slate-900 tabular-nums">
             {ticket.passCode}
-          </p>
-
-          <p className="mt-1.5 text-center text-[12px] text-[#636366] tabular-nums">
-            {ticket.branchName} • Today, {ticket.slotTime} (Est. 3 min wait)
+          </div>
+          <div className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#0B5ED7]">
+            Dec 17 Redemption Day • Est. 3 min wait
+          </div>
+          <p className="mt-1.5 text-xs text-slate-500">
+            {ticket.branchName} • {ticket.slotTime} Slot
           </p>
 
           <Link
             href={`/branch?code=${ticket.passCode}`}
-            className="mt-3.5 inline-flex items-center gap-1 rounded-full bg-[#EDF5FC] px-3.5 py-1.5 text-[12px] font-semibold text-[#0B63B2]"
+            className="mt-3 inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-[#003876] hover:bg-slate-200"
           >
             <span>Open Teller Console ({ticket.passCode})</span>
             <ChevronRight className="h-3.5 w-3.5" />
           </Link>
         </section>
 
-        {/* Bisaya / Taglish SMS Reminder Card (Figma 1:333) */}
-        <section className="rounded-[20px] bg-white px-[18px] py-4">
-          <div className="flex items-center justify-between text-[11px] text-[#8E8E93]">
-            <span className="font-semibold tracking-[0.4px]">
-              SMS REMINDER PREVIEW ({locale === "ceb" ? "BISAYA" : locale === "en" ? "ENGLISH" : "TAGLISH"})
+        {/* Authentic SMS Bubble Preview */}
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              <MessageSquare className="h-3.5 w-3.5 text-[#0B5ED7]" />
+              SMS MILESTONE NUDGE
             </span>
-            <span>Simulated</span>
-          </div>
-
-          <p className="mt-2 text-[13px] leading-[19px] text-[#1C1C1E]">
-            &ldquo;{smsText}&rdquo;
-          </p>
-
-          <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E5E5EA] pt-2.5">
-            <div className="flex gap-1.5">
+            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[10px] font-semibold">
               {(
                 [
-                  { id: "ceb", label: "Bisaya" },
                   { id: "tl", label: "Taglish" },
-                  { id: "en", label: "English" },
+                  { id: "ceb", label: "Bisaya" },
                 ] as const
-              ).map((lang) => (
+              ).map((sl) => (
                 <button
-                  key={lang.id}
+                  key={sl.id}
                   type="button"
-                  onClick={() => setLocale(lang.id)}
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                    locale === lang.id
-                      ? "bg-[#0B63B2] text-white"
-                      : "bg-[#F2F2F7] text-[#636366]"
+                  onClick={() => setSmsLocale(sl.id)}
+                  className={`rounded-md px-2 py-0.5 ${
+                    smsLocale === sl.id
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500"
                   }`}
                 >
-                  {lang.label}
+                  {sl.label}
                 </button>
               ))}
             </div>
+          </div>
 
-            <div className="flex gap-1 text-[10px] font-semibold">
-              {(["3d", "1d", "due"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setSmsTab(tab)}
-                  className={`rounded-md px-1.5 py-0.5 uppercase ${
-                    smsTab === tab
-                      ? "bg-[#EDF5FC] text-[#0B63B2]"
-                      : "text-[#8E8E93]"
-                  }`}
-                >
-                  {tab}
-                </button>
-              ))}
+          <div className="rounded-2xl rounded-tl-sm bg-slate-100 px-3.5 py-2.5 text-xs leading-relaxed text-slate-700">
+            <div className="mb-0.5 text-[10px] font-bold text-[#003876]">
+              Cebuana Lhuillier • Dec 14 (3 days before tubos • Demo)
             </div>
+            &ldquo;{milestoneSmsText}&rdquo;
           </div>
         </section>
 
-        {/* Tubos-to-Ipon Micro Savings Card (Figma 1:338) */}
-        <button
-          type="button"
-          onClick={handleToggleMicroSavings}
-          className="ecebuana-hero-card w-full rounded-[22px] px-5 py-[18px] text-left text-white transition active:scale-[0.99]"
-        >
-          <p className="text-[11px] font-bold tracking-[0.5px] text-[#F5B700]">
+        {/* Tubos-to-Ipon Graduation Card with Auto-Roll Toggle */}
+        <section className="rounded-2xl bg-gradient-to-br from-[#003876] to-[#0A529E] p-4 text-white shadow-md">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
             TUBOS-TO-IPON • #LAHATKASAMA
-          </p>
-          <p className="mt-1.5 text-[16px] font-semibold text-white">
-            {ticket.microSavingsEnrolled
-              ? "Queued: eCebuana Micro Savings (Demo)"
-              : "Graduate to eCebuana Micro Savings"}
-          </p>
-          <p className="mt-1.5 text-[12px] leading-[18px] text-[#C5E1FA]">
+          </div>
+          <div className="mt-0.5 text-sm font-bold">
+            Graduate to eCebuana Micro Savings
+          </div>
+          <p className="mt-1 text-xs leading-snug text-blue-100">
             Start at ₱50 with 1 valid ID, zero maintaining balance — para may
             emergency fund ka na pagkatapos matubos.
           </p>
-        </button>
+          <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/15 pt-2.5">
+            <span className="text-xs font-medium text-white tabular-nums">
+              Auto-roll {formatPeso(activePlan.dailyAmount)}/day into Micro
+              Savings after tubos
+            </span>
+            <button
+              type="button"
+              onClick={handleToggleAutoRoll}
+              aria-label="Toggle auto-roll savings"
+              className={`h-6 w-11 shrink-0 rounded-full p-0.5 transition ${
+                autoRollMicro ? "bg-amber-400" : "bg-white/25"
+              }`}
+            >
+              <div
+                className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                  autoRollMicro ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
+            </button>
+          </div>
+        </section>
 
         {/* Expandable Authorized Representative Checklist */}
-        <section className="rounded-[20px] bg-white px-[18px] py-3.5">
+        <section className="rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-xs">
           <button
             type="button"
             onClick={() => setShowRepChecklist((p) => !p)}
             className="flex w-full items-center justify-between text-left"
           >
-            <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#1C1C1E]">
-              <ShieldCheck className="h-4 w-4 text-[#0B63B2]" />
+            <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-900">
+              <ShieldCheck className="h-4 w-4 text-[#0B5ED7]" />
               <span>Authorized Representative Checklist</span>
             </span>
             <ChevronRight
-              className={`h-4 w-4 text-[#C7C7CC] transition-transform ${
+              className={`h-4 w-4 text-slate-400 transition-transform ${
                 showRepChecklist ? "rotate-90" : ""
               }`}
             />
           </button>
 
           {showRepChecklist && (
-            <ul className="mt-3 divide-y divide-[#E5E5EA] border-t border-[#E5E5EA] pt-1">
+            <ul className="mt-2.5 divide-y divide-slate-100 border-t border-slate-100 pt-1">
               {[t.repItem1, t.repItem2, t.repItem3].map((item, idx) => (
                 <li key={item}>
                   <button
@@ -1258,13 +1282,13 @@ export function CustomerPwaClient() {
                         return copy;
                       })
                     }
-                    className="flex w-full items-center gap-2.5 py-2.5 text-left text-[12px] text-[#1C1C1E]"
+                    className="flex w-full items-center gap-2.5 py-2 text-left text-xs text-slate-700"
                   >
                     <span
                       className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
                         repChecked[idx]
-                          ? "border-[#1D8A4E] bg-[#1D8A4E] text-white"
-                          : "border-[#8E8E93]"
+                          ? "border-emerald-600 bg-emerald-600 text-white"
+                          : "border-slate-300"
                       }`}
                     >
                       {repChecked[idx] && <Check className="h-2.5 w-2.5" />}
@@ -1277,9 +1301,7 @@ export function CustomerPwaClient() {
           )}
         </section>
 
-        <p className="text-center text-[11px] text-[#8E8E93]">
-          {t.disclaimer}
-        </p>
+        <p className="text-center text-[10px] text-slate-400">{t.disclaimer}</p>
       </div>
     </main>
   );
