@@ -20,6 +20,7 @@ import { usePreferences } from "@/lib/preferences";
 
 const LANDING_COPY = {
   tl: {
+    tagline: "Pawn to Ipon. Sangla na Walang Pinsala.",
     headline: "Tubusin ang sangla mo, nang walang pagkabaon sa utang.",
     subline:
       "Alamin ang tunay na gastos, magplano ayon sa kita, at ihanda ang lahat bago pumunta sa branch.",
@@ -49,11 +50,12 @@ const LANDING_COPY = {
       },
     ],
     trust:
-      "Estimate lang ang mga numero. Ang pawn ticket ang opisyal na batayan.",
+      "eLhui is a hackathon concept, not an official Cebuana Lhuillier product. Estimate lang ang mga numero. Ang pawn ticket ang opisyal na batayan.",
     staffLink: "Para sa staff",
     resetDemo: "Reset demo",
   },
   ceb: {
+    tagline: "Pawn to Ipon. Sangla nga Walay Kadaot.",
     headline: "Lukata ang imong prenda, nga walay pagkalubong sa utang.",
     subline:
       "Hibaloi ang tinuod nga gasto, pagplano base sa kita, ug andama ang tanan sa dili pa moadto sa branch.",
@@ -83,11 +85,12 @@ const LANDING_COPY = {
       },
     ],
     trust:
-      "Estimate lang ang mga numero. Ang pawn ticket ang opisyal nga basehan.",
+      "eLhui is a hackathon concept, not an official Cebuana Lhuillier product. Estimate lang ang mga numero. Ang pawn ticket ang opisyal nga basehan.",
     staffLink: "Para sa staff",
     resetDemo: "Reset demo",
   },
   en: {
+    tagline: "Pawn to Ipon. Pawn Without Harm.",
     headline: "Redeem your pawned item without falling into a debt trap.",
     subline:
       "See the true cost, build an income-safe plan, and prepare your pass before visiting a branch.",
@@ -117,7 +120,7 @@ const LANDING_COPY = {
       },
     ],
     trust:
-      "Numbers are estimates only. The official pawn ticket is the final reference.",
+      "eLhui is a hackathon concept, not an official Cebuana Lhuillier product. Numbers are estimates only. The official pawn ticket is the final reference.",
     staffLink: "For staff",
     resetDemo: "Reset demo",
   },
@@ -170,13 +173,15 @@ export function LandingClient() {
           <div>
             <div className="flex items-center gap-2">
               <span className="text-lg font-bold tracking-tight text-[#003876]">
-                Lhui
+                eLhui
               </span>
               <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
                 Demo
               </span>
             </div>
-            <p className="text-[11px] text-slate-500">Pawn Redemption Guide</p>
+            <p className="text-[11px] font-medium text-slate-500">
+              {c.tagline}
+            </p>
           </div>
         </div>
 

@@ -1,11 +1,11 @@
 {
-  "name": "eCebuana × Lhui",
-  "short_name": "Lhui 24K",
-  "description": "Pawn Redemption & 24K NFC Card Assistant — Financial Inclusion Track",
+  "name": "eLhui: Pawn to Ipon",
+  "short_name": "eLhui",
+  "description": "Pawn to Ipon. Sangla na Walang Pinsala. Mobile-first pawn redemption assistant and 24K NFC card experience.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F2F2F7",
-  "theme_color": "#00338D",
+  "theme_color": "#003876",
   "orientation": "portrait",
   "icons": [
     {

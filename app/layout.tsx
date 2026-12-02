@@ -4,14 +4,14 @@ import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
 import { PreferencesProvider } from "@/lib/preferences";
 
 export const metadata: Metadata = {
-  title: "Lhui Pawn Assistant",
+  title: "eLhui: Pawn to Ipon",
   description:
-    "Mobile-first pawn redemption assistant, 24K NFC card experience, branch finder, and staff console.",
+    "Pawn to Ipon. Sangla na Walang Pinsala. Mobile-first pawn redemption assistant, 24K NFC card experience, branch finder, and staff console.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Lhui Pawn",
+    title: "eLhui",
   },
 };
 

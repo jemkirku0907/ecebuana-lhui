@@ -251,11 +251,12 @@ export function SettingsClient() {
             <span>Tungkol sa app</span>
           </div>
           <p className="mt-1.5 text-xs font-semibold text-slate-900">
-            Lhui Pawn Assistant v1.1.0 (Demo)
+            eLhui: Pawn to Ipon v1.1.0 (Hackathon Demo)
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Estimate lang ang mga numero. Ang pawn ticket ang opisyal na
-            batayan.
+            eLhui is a hackathon concept, not an official Cebuana Lhuillier
+            product. Estimate lang ang mga numero. Ang pawn ticket ang opisyal
+            na batayan.
           </p>
         </section>
       </div>
