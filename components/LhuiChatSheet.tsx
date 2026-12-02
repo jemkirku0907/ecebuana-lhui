@@ -443,7 +443,16 @@ export function LhuiChatPanel({
       "branch-pass": "/app?view=pass",
       settings: "/settings",
     };
-    router.push(routeMap[action.screen]);
+    const target = routeMap[action.screen];
+    router.push(target);
+    // If /app is already open with the same ?view=, the URL doesn't change, so
+    // also tell the mounted customer screen to switch views directly.
+    const viewMatch = target.match(/^\/app\?view=(\w+)/);
+    if (viewMatch) {
+      window.dispatchEvent(
+        new CustomEvent("lhui:open-view", { detail: viewMatch[1] })
+      );
+    }
     onClose?.();
   };
 

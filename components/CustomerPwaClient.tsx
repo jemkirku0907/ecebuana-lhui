@@ -100,6 +100,39 @@ export function CustomerPwaClient() {
     }
     return urlApply24k ? "truecost" : "home";
   });
+  // Follow in-app navigation to /app?view=... (e.g. Lhui chat action links)
+  // while this screen is already mounted; useState above only reads it once.
+  useEffect(() => {
+    if (
+      initialViewParam === "home" ||
+      initialViewParam === "pawn" ||
+      initialViewParam === "send" ||
+      initialViewParam === "truecost" ||
+      initialViewParam === "plan" ||
+      initialViewParam === "pass"
+    ) {
+      setView(initialViewParam);
+      window.scrollTo({ top: 0 });
+    }
+  }, [initialViewParam, searchParams]);
+  useEffect(() => {
+    const onOpenView = (e: Event) => {
+      const next = (e as CustomEvent<string>).detail;
+      if (
+        next === "home" ||
+        next === "pawn" ||
+        next === "send" ||
+        next === "truecost" ||
+        next === "plan" ||
+        next === "pass"
+      ) {
+        setView(next);
+        window.scrollTo({ top: 0 });
+      }
+    };
+    window.addEventListener("lhui:open-view", onOpenView);
+    return () => window.removeEventListener("lhui:open-view", onOpenView);
+  }, []);
 
   const {
     lang: locale,
@@ -142,6 +175,19 @@ export function CustomerPwaClient() {
     useState<string>("Globe");
   const [walletActionAmount, setWalletActionAmount] = useState<number>(500);
   const [walletToast, setWalletToast] = useState<string | null>(null);
+  const [walletActionStep, setWalletActionStep] = useState<
+    "form" | "review" | "done"
+  >("form");
+  const [walletActionError, setWalletActionError] = useState<string | null>(
+    null
+  );
+  const [walletReceipt, setWalletReceipt] = useState<{
+    refNo: string;
+    date: string;
+    message: string;
+    amount: number;
+    newBalance: number;
+  } | null>(null);
   const [points24k, setPoints24k] = useState<number>(
     Number.isFinite(urlPts) && urlPts > 0 ? urlPts : INITIAL_CARD_STATE.points
   );
@@ -519,8 +565,17 @@ export function CustomerPwaClient() {
     </div>
   ) : null;
 
+  const closeWalletAction = () => {
+    setWalletAction(null);
+    setWalletActionStep("form");
+    setWalletActionError(null);
+    setWalletReceipt(null);
+  };
   const openWalletAction = (mode: Exclude<WalletActionMode, null>) => {
     setWalletAction(mode);
+    setWalletActionStep("form");
+    setWalletActionError(null);
+    setWalletReceipt(null);
     if (mode === "cashin") {
       setWalletActionProvider("GCash");
       setWalletActionAmount(500);
@@ -551,53 +606,76 @@ export function CustomerPwaClient() {
     }
   };
 
+  // Step 1: validate the form, then show the review screen (no money moves yet)
   const handleSubmitWalletAction = (e: React.FormEvent) => {
     e.preventDefault();
     if (!walletAction || !turnstileReady) return;
     const amt = Math.max(50, Math.round(walletActionAmount));
-
-    if (walletAction === "cashin") {
-      setWalletBalance((prev) => prev + amt);
-      setWalletToast(
-        `Added ${formatPeso(amt)} from ${walletActionProvider} to your eCebuana Wallet (Demo).`
-      );
-      setWalletAction(null);
+    if (
+      walletAction !== "cashin" &&
+      walletAction !== "send_savings" &&
+      !walletActionRecipient.trim()
+    ) {
+      setWalletActionError("Please enter the recipient details.");
       return;
     }
-
-    if (amt > walletBalance) {
-      setWalletToast(
+    if (walletAction !== "cashin" && amt > walletBalance) {
+      setWalletActionError(
         `Insufficient demo wallet balance (${formatPesoExact(walletBalance)}). Try Cash In first.`
       );
       return;
     }
-
-    setWalletBalance((prev) => Math.max(0, prev - amt));
-    if (walletAction === "send_savings") {
-      setSavingsBalance((prev) => prev + amt);
-      setWalletToast(
-        `Transferred ${formatPeso(amt)} into eCebuana Micro Savings (Demo).`
-      );
-    } else if (walletAction === "load") {
-      setWalletToast(
-        `Sent ${formatPeso(amt)} ${walletActionProvider} load to ${walletActionRecipient} (Demo).`
-      );
-    } else if (walletAction === "bills") {
-      setWalletToast(
-        `Paid ${formatPeso(amt)} to ${walletActionProvider} (${walletActionRecipient}) (Demo).`
-      );
-    } else if (walletAction === "send_pickup") {
-      setWalletToast(
-        `Cash Pickup ready for ${walletActionRecipient} (${formatPeso(amt)} • Control #CL-88421 Demo).`
-      );
-    } else {
-      setWalletToast(
-        `Sent ${formatPeso(amt)} via ${walletActionProvider} to ${walletActionRecipient} (Demo).`
-      );
-    }
-    setWalletAction(null);
+    setWalletActionError(null);
+    setWalletActionStep("review");
   };
-
+  // Step 2: user confirmed on the review screen, so apply the transaction
+  const handleConfirmWalletAction = () => {
+    if (!walletAction || !turnstileReady) return;
+    const amt = Math.max(50, Math.round(walletActionAmount));
+    let message: string;
+    let newBalance: number;
+    if (walletAction === "cashin") {
+      newBalance = walletBalance + amt;
+      message = `Added ${formatPeso(amt)} from ${walletActionProvider} to your eCebuana Wallet (Demo).`;
+    } else {
+      if (amt > walletBalance) {
+        setWalletActionError(
+          `Insufficient demo wallet balance (${formatPesoExact(walletBalance)}). Try Cash In first.`
+        );
+        setWalletActionStep("form");
+        return;
+      }
+      newBalance = walletBalance - amt;
+      if (walletAction === "send_savings") {
+        setSavingsBalance((prev) => prev + amt);
+        message = `Transferred ${formatPeso(amt)} into eCebuana Micro Savings (Demo).`;
+      } else if (walletAction === "load") {
+        message = `Sent ${formatPeso(amt)} ${walletActionProvider} load to ${walletActionRecipient} (Demo).`;
+      } else if (walletAction === "bills") {
+        message = `Paid ${formatPeso(amt)} to ${walletActionProvider} (${walletActionRecipient}) (Demo).`;
+      } else if (walletAction === "send_pickup") {
+        message = `Cash Pickup ready for ${walletActionRecipient} (${formatPeso(amt)} • Control #CL-88421 Demo).`;
+      } else {
+        message = `Sent ${formatPeso(amt)} via ${walletActionProvider} to ${walletActionRecipient} (Demo).`;
+      }
+    }
+    setWalletBalance(newBalance);
+    setWalletToast(message);
+    setWalletReceipt({
+      refNo: `ECB-${Date.now().toString().slice(-8)}`,
+      date: new Date().toLocaleString("en-PH", {
+        month: "short",
+        day: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      message,
+      amount: amt,
+      newBalance,
+    });
+    setWalletActionStep("done");
+  };
   const walletActionModal = walletAction ? (() => {
     const config: Record<
       Exclude<WalletActionMode, null>,
@@ -668,6 +746,131 @@ export function CustomerPwaClient() {
       },
     };
     const cfg = config[walletAction];
+    const isCashIn = walletAction === "cashin";
+    const reviewAmount = Math.max(50, Math.round(walletActionAmount));
+    const reviewRows: Array<[string, string]> = [
+      ["Transaction", cfg.title],
+      [isCashIn ? "Source" : "Provider", walletActionProvider],
+      ...(walletAction !== "cashin" && walletAction !== "send_savings"
+        ? ([[cfg.recipientLabel, walletActionRecipient]] as Array<[string, string]>)
+        : []),
+      ["Amount", formatPesoExact(reviewAmount)],
+      ["Service Fee", formatPesoExact(0)],
+      ["Current Balance", formatPesoExact(walletBalance)],
+    ];
+    if (walletActionStep === "review") {
+      return (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Confirm ${cfg.title}`}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 sm:items-center"
+        >
+          <div className="w-full max-w-[366px] rounded-[24px] bg-white p-5 shadow-2xl">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#0B5ED7]">
+              Review &amp; Confirm (Demo)
+            </span>
+            <h2 className="mt-1 text-base font-bold text-slate-900 tabular-nums">
+              {isCashIn ? "Cash in" : "Pay"} {formatPesoExact(reviewAmount)}?
+            </h2>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Please check the details. This cannot be undone once confirmed.
+            </p>
+            <dl className="mt-3.5 space-y-1.5 rounded-2xl bg-slate-50 p-3.5 text-xs tabular-nums">
+              {reviewRows.map(([label, value]) => (
+                <div key={label} className="flex justify-between gap-3">
+                  <dt className="text-slate-500">{label}</dt>
+                  <dd className="text-right font-semibold text-slate-900 break-all">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+              <div className="flex justify-between gap-3 border-t border-slate-200 pt-1.5 font-bold text-[#003876]">
+                <dt>Balance After</dt>
+                <dd>
+                  {formatPesoExact(
+                    isCashIn
+                      ? walletBalance + reviewAmount
+                      : walletBalance - reviewAmount
+                  )}
+                </dd>
+              </div>
+            </dl>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setWalletActionStep("form")}
+                className="min-h-[44px] rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600"
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                disabled={!turnstileReady}
+                onClick={handleConfirmWalletAction}
+                className="min-h-[44px] rounded-xl bg-[#0B5ED7] text-xs font-bold text-white hover:bg-[#003876] disabled:bg-slate-300 tabular-nums"
+              >
+                Confirm {isCashIn ? "Cash In" : "Payment"}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    if (walletActionStep === "done" && walletReceipt) {
+      return (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Transaction Successful"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 sm:items-center"
+        >
+          <div className="w-full max-w-[366px] rounded-[24px] bg-white p-5 text-center shadow-2xl">
+            <CheckCircle2 className="mx-auto h-11 w-11 text-emerald-600" />
+            <h2 className="mt-2 text-base font-bold text-slate-900">
+              Transaction Successful
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+              {walletReceipt.message}
+            </p>
+            <dl className="mt-3.5 space-y-1.5 rounded-2xl bg-slate-50 p-3.5 text-left text-xs tabular-nums">
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-500">Reference No.</dt>
+                <dd className="font-mono font-semibold text-slate-900">
+                  {walletReceipt.refNo}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-500">Date</dt>
+                <dd className="font-semibold text-slate-900">
+                  {walletReceipt.date}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-500">Amount</dt>
+                <dd className="font-semibold text-slate-900">
+                  {formatPesoExact(walletReceipt.amount)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3 border-t border-slate-200 pt-1.5 font-bold text-[#003876]">
+                <dt>New Wallet Balance</dt>
+                <dd>{formatPesoExact(walletReceipt.newBalance)}</dd>
+              </div>
+            </dl>
+            <p className="mt-2 text-[10px] text-slate-400">
+              Simulated demo transaction. No real money was moved.
+            </p>
+            <button
+              type="button"
+              onClick={closeWalletAction}
+              className="mt-4 min-h-[44px] w-full rounded-xl bg-[#0B5ED7] text-xs font-bold text-white hover:bg-[#003876]"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      );
+    }
     return (
       <div
         role="dialog"
@@ -685,7 +888,7 @@ export function CustomerPwaClient() {
             </span>
             <button
               type="button"
-              onClick={() => setWalletAction(null)}
+              onClick={closeWalletAction}
               className="text-xs font-semibold text-slate-500 hover:text-slate-800"
             >
               Isara
@@ -754,6 +957,14 @@ export function CustomerPwaClient() {
             </div>
           </div>
 
+          {walletActionError && (
+            <p
+              role="alert"
+              className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-semibold text-red-700"
+            >
+              {walletActionError}
+            </p>
+          )}
           {!turnstileReady && (
             <div className="mt-3">
               <TurnstileGate
@@ -766,7 +977,7 @@ export function CustomerPwaClient() {
           <div className="mt-4 grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => setWalletAction(null)}
+              onClick={closeWalletAction}
               className="min-h-[44px] rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600"
             >
               Cancel
@@ -776,7 +987,7 @@ export function CustomerPwaClient() {
               disabled={!turnstileReady}
               className="min-h-[44px] rounded-xl bg-[#0B5ED7] text-xs font-bold text-white hover:bg-[#003876] disabled:bg-slate-300 tabular-nums"
             >
-              {cfg.cta} ({formatPeso(walletActionAmount)})
+              Review {cfg.cta} ({formatPeso(walletActionAmount)})
             </button>
           </div>
         </form>
