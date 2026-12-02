@@ -9,6 +9,11 @@ export const metadata: Metadata = {
   description:
     "Pawn to Ipon. Sangla na Walang Pinsala. Mobile-first pawn redemption assistant, 24K NFC card experience, branch finder, and staff console.",
   manifest: "/manifest.json",
+  icons: {
+    icon: "/brand/elhui-logo.png",
+    shortcut: "/brand/elhui-logo.png",
+    apple: "/brand/elhui-logo.png",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",

@@ -9,9 +9,9 @@
   "orientation": "portrait",
   "icons": [
     {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/brand/elhui-logo.png",
+      "sizes": "753x753",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]
