@@ -85,6 +85,9 @@ export function CustomerPwaClient() {
   const [autoRollMicro, setAutoRollMicro] = useState<boolean>(true);
   const [speaking, setSpeaking] = useState<boolean>(false);
   const [depositToast, setDepositToast] = useState<string | null>(null);
+  const [pendingDepositChannel, setPendingDepositChannel] = useState<
+    "eCebuana Wallet" | "GCash" | "Maya" | null
+  >(null);
   const [showRepChecklist, setShowRepChecklist] = useState<boolean>(false);
   const [repChecked, setRepChecked] = useState<[boolean, boolean, boolean]>([
     true,
@@ -263,6 +266,81 @@ export function CustomerPwaClient() {
     utterance.rate = 0.96;
     window.speechSynthesis.speak(utterance);
   };
+
+  const handleConfirmPendingDeposit = () => {
+    if (!pendingDepositChannel) return;
+    handlePartialIponDeposit(pendingDepositChannel);
+    setPendingDepositChannel(null);
+  };
+
+  const depositConfirmModal = pendingDepositChannel ? (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Confirm Partial Ipon Deposit"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 backdrop-blur-[2px] sm:items-center"
+    >
+      <div className="w-full max-w-[358px] rounded-[24px] bg-white p-5 shadow-2xl">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#0B5ED7]">
+            Confirm Deposit (Demo)
+          </span>
+          <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#003876]">
+            {pendingDepositChannel}
+          </span>
+        </div>
+
+        <h2 className="mt-2 text-lg font-bold text-slate-900 tabular-nums">
+          Send {formatPeso(activePlan.dailyAmount)} to Tubos Ipon?
+        </h2>
+        <p className="mt-1 text-xs leading-relaxed text-slate-500">
+          Please verify before applying funds toward your{" "}
+          <span className="font-semibold text-slate-800">{ticket.itemName}</span>{" "}
+          redemption balance.
+        </p>
+
+        <div className="mt-3.5 space-y-1.5 rounded-2xl bg-slate-50 p-3.5 text-xs tabular-nums">
+          <div className="flex justify-between text-slate-600">
+            <span>Current Tubos Ipon</span>
+            <span className="font-semibold text-slate-900">
+              {formatPeso(progress.savedAmount)}
+            </span>
+          </div>
+          <div className="flex justify-between text-emerald-700">
+            <span>Deposit Amount</span>
+            <span className="font-bold">
+              +{formatPeso(activePlan.dailyAmount)}
+            </span>
+          </div>
+          <div className="flex justify-between border-t border-slate-200 pt-1.5 font-bold text-[#003876]">
+            <span>New Remaining Balance</span>
+            <span>
+              {formatPeso(
+                Math.max(0, progress.remainingAmount - activePlan.dailyAmount)
+              )}
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => setPendingDepositChannel(null)}
+            className="rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleConfirmPendingDeposit}
+            className="rounded-xl bg-[#0B5ED7] py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#003876] tabular-nums"
+          >
+            Confirm ({formatPeso(activePlan.dailyAmount)})
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
 
   const milestoneRemaining = activePlan.dailyAmount * 3;
   const milestoneSmsText =
@@ -650,7 +728,7 @@ export function CustomerPwaClient() {
               </div>
               <button
                 type="button"
-                onClick={() => handlePartialIponDeposit("eCebuana Wallet")}
+                onClick={() => setPendingDepositChannel("eCebuana Wallet")}
                 className="mt-3.5 flex w-full items-center justify-center gap-1.5 rounded-xl bg-amber-400 py-2.5 text-xs font-bold text-[#003876] transition hover:bg-amber-300 tabular-nums"
               >
                 <span>
@@ -668,6 +746,7 @@ export function CustomerPwaClient() {
             </div>
           )}
         </div>
+        {depositConfirmModal}
       </main>
     );
   }
@@ -941,8 +1020,11 @@ export function CustomerPwaClient() {
               </div>
               <p className="text-xs leading-snug text-red-900">
                 Masyadong mabigat ang{" "}
-                <strong>Fast Plan (56% ng ₱800/day kita)</strong>. Baka kapusin
-                ang sari-sari puhunan mo at mauwi ulit sa renewal.
+                <strong>
+                  Fast Plan ({activePlan.incomePct}% ng{" "}
+                  {formatPeso(ticket.dailyIncome)}/day kita)
+                </strong>
+                . Baka kapusin ang sari-sari puhunan mo at mauwi ulit sa renewal.
               </p>
               <div className="mt-2.5">
                 {!incomeAck ? (
@@ -962,6 +1044,26 @@ export function CustomerPwaClient() {
                 )}
               </div>
             </section>
+          ) : ticket.selectedPlan === "light" ? (
+            <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5">
+              <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-emerald-800">
+                <span className="inline-flex items-center gap-1">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  INCOME GUARD ACTIVE
+                </span>
+                <span>Pinakamagaan sa kita</span>
+              </div>
+              <p className="text-xs leading-snug text-emerald-900">
+                Pinoprotektahan ng{" "}
+                <strong>
+                  Light Plan ({activePlan.incomePct}% ng{" "}
+                  {formatPeso(ticket.dailyIncome)}/day kita)
+                </strong>{" "}
+                ang daily puhunan mo. Tandaan: aabot ito ng{" "}
+                <strong>{activePlan.daysNeeded} araw</strong> — kailangan ng{" "}
+                <strong>₱628 top-up</strong> bago ang Dec 20 deadline.
+              </p>
+            </section>
           ) : (
             <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5">
               <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-emerald-800">
@@ -973,8 +1075,12 @@ export function CustomerPwaClient() {
               </div>
               <p className="text-xs leading-snug text-emerald-900">
                 Pinoprotektahan ng{" "}
-                <strong>Balanced Plan (33% ng ₱800/day kita)</strong> ang daily
-                puhunan mo habang buo ang tubos bago mag-Dec 20.
+                <strong>
+                  Balanced Plan ({activePlan.incomePct}% ng{" "}
+                  {formatPeso(ticket.dailyIncome)}/day kita)
+                </strong>{" "}
+                ang daily puhunan mo habang buo ang tubos sa Dec 17, 3 araw bago
+                mag-Dec 20.
               </p>
             </section>
           )}
@@ -1083,7 +1189,7 @@ export function CustomerPwaClient() {
                   key={ch}
                   type="button"
                   disabled={risk.requiresIncomeAck && !incomeAck}
-                  onClick={() => handlePartialIponDeposit(ch)}
+                  onClick={() => setPendingDepositChannel(ch)}
                   className="rounded-full bg-blue-50 px-3 py-1 text-[11px] font-semibold text-[#0B5ED7] hover:bg-blue-100 disabled:opacity-40"
                 >
                   +{formatPeso(activePlan.dailyAmount)}{" "}
@@ -1110,6 +1216,7 @@ export function CustomerPwaClient() {
             {confirmLabel}
           </button>
         </footer>
+        {depositConfirmModal}
       </main>
     );
   }
