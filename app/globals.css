@@ -61,3 +61,30 @@ body {
 .animate-pin-shake {
   animation: pin-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
+
+html.text-large {
+  font-size: 18px;
+}
+
+@keyframes fade-up-soft {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up-soft 0.35s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-pin-shake {
+    animation: none !important;
+    transition: none !important;
+  }
+}

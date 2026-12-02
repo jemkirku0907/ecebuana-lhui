@@ -1,0 +1,300 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import {
+  CheckCircle2,
+  ChevronLeft,
+  Info,
+  Languages,
+  RotateCcw,
+  ShieldCheck,
+  Type,
+  Volume2,
+  FlaskConical,
+} from "lucide-react";
+import { usePreferences } from "@/lib/preferences";
+import type { SupportedLocale } from "@/lib/demoData";
+import { apiUrl } from "@/lib/basePath";
+
+export function SettingsClient() {
+  const {
+    lang,
+    textSize,
+    voiceEnabled,
+    demoMode,
+    speechSupported,
+    setLang,
+    setTextSize,
+    setVoiceEnabled,
+    setDemoMode,
+    resetAllLocalDemoData,
+  } = usePreferences();
+
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [resetDone, setResetDone] = useState(false);
+
+  const handleConfirmReset = async () => {
+    resetAllLocalDemoData();
+    setConfirmReset(false);
+    setResetDone(true);
+    try {
+      await Promise.all([
+        fetch(apiUrl("/api/pass/LHUI-7K4M"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reset: true }),
+        }),
+        fetch(apiUrl("/api/card/24K-8841"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "reset" }),
+        }),
+      ]);
+    } catch {
+      // Offline-safe
+    }
+    setTimeout(() => setResetDone(false), 3000);
+  };
+
+  const title =
+    lang === "ceb"
+      ? "Mga Settings"
+      : lang === "en"
+        ? "Settings"
+        : "Settings";
+
+  return (
+    <main className="mx-auto min-h-screen w-full max-w-[390px] bg-[#F4F6F9] pb-12">
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white px-4 py-3.5">
+        <div className="flex items-center justify-between">
+          <Link
+            href="/app"
+            className="inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-[#0B5ED7]"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            <span>{lang === "en" ? "Back" : "Bumalik"}</span>
+          </Link>
+          <h1 className="text-base font-bold text-slate-900">{title}</h1>
+          <Link
+            href="/"
+            className="inline-flex min-h-[44px] items-center text-xs font-semibold text-slate-500 hover:text-slate-900"
+          >
+            Home
+          </Link>
+        </div>
+      </header>
+
+      <div className="space-y-4 px-4 py-4">
+        {resetDone && (
+          <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>Na-reset na ang demo data.</span>
+          </div>
+        )}
+
+        {/* Wika / Language */}
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+            <Languages className="h-4 w-4 text-[#0B5ED7]" />
+            <span>Wika / Language</span>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">
+            Agad na mababago ang wika sa lahat ng screen, SMS preview, at sagot
+            ni Lhui.
+          </p>
+
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {(
+              [
+                { id: "tl", label: "Taglish" },
+                { id: "ceb", label: "Bisaya" },
+                { id: "en", label: "English" },
+              ] as Array<{ id: SupportedLocale; label: string }>
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setLang(opt.id)}
+                className={`min-h-[48px] rounded-xl border text-sm font-semibold transition ${
+                  lang === opt.id
+                    ? "border-[#0B5ED7] bg-[#0B5ED7] text-white shadow-xs"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* Laki ng text */}
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+            <Type className="h-4 w-4 text-[#0B5ED7]" />
+            <span>Laki ng text</span>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {(
+              [
+                { id: "normal", label: "Normal" },
+                { id: "large", label: "Malaki" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setTextSize(opt.id)}
+                className={`min-h-[48px] rounded-xl border text-sm font-semibold transition ${
+                  textSize === opt.id
+                    ? "border-[#0B5ED7] bg-blue-50 text-[#003876]"
+                    : "border-slate-200 bg-slate-50 text-slate-700"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* Boses */}
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+                <Volume2 className="h-4 w-4 text-[#0B5ED7]" />
+                <span>Boses (Read-aloud)</span>
+              </div>
+              <p className="mt-1 text-xs text-slate-500">
+                {speechSupported
+                  ? "Ipakita ang Listen button para basahin nang malakas ang paliwanag."
+                  : "Hindi suportado ng browser na ito ang speech synthesis."}
+              </p>
+            </div>
+            {speechSupported && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={voiceEnabled}
+                onClick={() => setVoiceEnabled(!voiceEnabled)}
+                className={`h-7 w-12 shrink-0 rounded-full p-0.5 transition ${
+                  voiceEnabled ? "bg-[#0B5ED7]" : "bg-slate-300"
+                }`}
+              >
+                <div
+                  className={`h-6 w-6 rounded-full bg-white shadow transition-transform ${
+                    voiceEnabled ? "translate-x-5" : "translate-x-0"
+                  }`}
+                />
+              </button>
+            )}
+          </div>
+        </section>
+
+        {/* Demo Mode + Reset */}
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+                <FlaskConical className="h-4 w-4 text-[#0B5ED7]" />
+                <span>Demo mode</span>
+              </div>
+              <p className="mt-1 text-xs text-slate-500">
+                Gumagamit ng sample data para sa Marites demo at simulated
+                payments.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={demoMode}
+              onClick={() => setDemoMode(!demoMode)}
+              className={`h-7 w-12 shrink-0 rounded-full p-0.5 transition ${
+                demoMode ? "bg-[#0B5ED7]" : "bg-slate-300"
+              }`}
+            >
+              <div
+                className={`h-6 w-6 rounded-full bg-white shadow transition-transform ${
+                  demoMode ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setConfirmReset(true)}
+            className="mt-3.5 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 text-sm font-semibold text-red-700 hover:bg-red-100"
+          >
+            <RotateCcw className="h-4 w-4" />
+            <span>Reset demo</span>
+          </button>
+        </section>
+
+        {/* Privacy */}
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+            <ShieldCheck className="h-4 w-4 text-emerald-700" />
+            <span>Privacy</span>
+          </div>
+          <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+            Ang wika, laki ng text, napiling branch, at demo ipon ay naka-save
+            lang sa browser mo (localStorage). Walang totoong card number,
+            valid ID, o lokasyon na sine-save sa server.
+          </p>
+        </section>
+
+        {/* Tungkol sa app */}
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+            <Info className="h-4 w-4 text-[#0B5ED7]" />
+            <span>Tungkol sa app</span>
+          </div>
+          <p className="mt-1.5 text-xs font-semibold text-slate-900">
+            Lhui Pawn Assistant v1.1.0 (Demo)
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Estimate lang ang mga numero. Ang pawn ticket ang opisyal na
+            batayan.
+          </p>
+        </section>
+      </div>
+
+      {/* Confirm Reset Dialog */}
+      {confirmReset && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm Reset Demo"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 sm:items-center"
+        >
+          <div className="w-full max-w-[358px] rounded-[24px] bg-white p-5 shadow-2xl">
+            <h2 className="text-base font-bold text-slate-900">
+              I-reset ang demo data?
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+              Ibabalik nito ang wika sa Taglish, napiling branch, at ang Marites
+              demo ticket sa simula.
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="min-h-[48px] rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmReset}
+                className="min-h-[48px] rounded-xl bg-red-600 text-xs font-bold text-white"
+              >
+                Oo, i-reset
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}

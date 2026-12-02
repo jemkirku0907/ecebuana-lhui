@@ -1,0 +1,178 @@
+[
+  {
+    "id": "br-bgc-market",
+    "name": "Market! Market! BGC Branch",
+    "address": "Ground Floor, McKinley Pkwy, Bonifacio Global City, Taguig",
+    "city": "Taguig",
+    "lat": 14.5494,
+    "lng": 121.0558,
+    "hours": {
+      "mon": "08:30-19:30",
+      "tue": "08:30-19:30",
+      "wed": "08:30-19:30",
+      "thu": "08:30-19:30",
+      "fri": "08:30-19:30",
+      "sat": "09:00-18:00",
+      "sun": "10:00-17:00"
+    },
+    "phone": "+63288881001",
+    "services": ["pawn", "renew", "redeem", "lhui_pass"],
+    "estimatedWaitMins": 3,
+    "sample": true,
+    "lastVerified": "2026-11-30"
+  },
+  {
+    "id": "br-makati-guadalupe",
+    "name": "Guadalupe Nuevo Branch",
+    "address": "P. Burgos St. cor. EDSA, Guadalupe Nuevo, Makati",
+    "city": "Makati",
+    "lat": 14.5673,
+    "lng": 121.0456,
+    "hours": {
+      "mon": "08:00-18:00",
+      "tue": "08:00-18:00",
+      "wed": "08:00-18:00",
+      "thu": "08:00-18:00",
+      "fri": "08:00-18:00",
+      "sat": "08:30-17:00",
+      "sun": "closed"
+    },
+    "phone": "+63288881002",
+    "services": ["pawn", "renew", "redeem", "lhui_pass"],
+    "estimatedWaitMins": 6,
+    "sample": true,
+    "lastVerified": "2026-11-30"
+  },
+  {
+    "id": "br-qc-cubao",
+    "name": "Araneta Cubao Gateway Branch",
+    "address": "Aurora Blvd. near Araneta Center, Cubao, Quezon City",
+    "city": "Quezon City",
+    "lat": 14.6208,
+    "lng": 121.0531,
+    "hours": {
+      "mon": "08:00-19:00",
+      "tue": "08:00-19:00",
+      "wed": "08:00-19:00",
+      "thu": "08:00-19:00",
+      "fri": "08:00-19:00",
+      "sat": "09:00-18:00",
+      "sun": "09:00-16:00"
+    },
+    "phone": "+63288881003",
+    "services": ["pawn", "renew", "redeem", "lhui_pass"],
+    "estimatedWaitMins": 8,
+    "sample": true,
+    "lastVerified": "2026-11-30"
+  },
+  {
+    "id": "br-manila-espana",
+    "name": "Espana Sampaloc Branch",
+    "address": "Espana Blvd. cor. Lacson Ave., Sampaloc, Manila",
+    "city": "Manila",
+    "lat": 14.6091,
+    "lng": 120.9896,
+    "hours": {
+      "mon": "08:00-18:00",
+      "tue": "08:00-18:00",
+      "wed": "08:00-18:00",
+      "thu": "08:00-18:00",
+      "fri": "08:00-18:00",
+      "sat": "08:30-16:30",
+      "sun": "closed"
+    },
+    "phone": "+63288881004",
+    "services": ["pawn", "renew", "redeem"],
+    "estimatedWaitMins": 5,
+    "sample": true,
+    "lastVerified": "2026-11-30"
+  },
+  {
+    "id": "br-pasig-kapitolyo",
+    "name": "Pasig Kapitolyo Branch",
+    "address": "Shaw Blvd. cor. West Capitol Dr., Pasig",
+    "city": "Pasig",
+    "lat": 14.5736,
+    "lng": 121.0598,
+    "hours": {
+      "mon": "08:30-18:30",
+      "tue": "08:30-18:30",
+      "wed": "08:30-18:30",
+      "thu": "08:30-18:30",
+      "fri": "08:30-18:30",
+      "sat": "09:00-17:00",
+      "sun": "closed"
+    },
+    "phone": "+63288881005",
+    "services": ["pawn", "renew", "redeem", "lhui_pass"],
+    "estimatedWaitMins": 4,
+    "sample": true,
+    "lastVerified": "2026-11-30"
+  },
+  {
+    "id": "br-mandaluyong-shaw",
+    "name": "Mandaluyong Crossing Branch",
+    "address": "EDSA Central, Shaw Blvd., Mandaluyong",
+    "city": "Mandaluyong",
+    "lat": 14.5812,
+    "lng": 121.0537,
+    "hours": {
+      "mon": "08:00-18:30",
+      "tue": "08:00-18:30",
+      "wed": "08:00-18:30",
+      "thu": "08:00-18:30",
+      "fri": "08:00-18:30",
+      "sat": "09:00-17:30",
+      "sun": "10:00-15:00"
+    },
+    "phone": "+63288881006",
+    "services": ["pawn", "renew", "redeem"],
+    "estimatedWaitMins": 7,
+    "sample": true,
+    "lastVerified": "2026-11-30"
+  },
+  {
+    "id": "br-paranaque-bicutan",
+    "name": "Bicutan Dona Soledad Branch",
+    "address": "Dona Soledad Ave., Better Living, Paranaque",
+    "city": "Paranaque",
+    "lat": 14.4856,
+    "lng": 121.0419,
+    "hours": {
+      "mon": "08:30-18:00",
+      "tue": "08:30-18:00",
+      "wed": "08:30-18:00",
+      "thu": "08:30-18:00",
+      "fri": "08:30-18:00",
+      "sat": "09:00-16:30",
+      "sun": "closed"
+    },
+    "phone": "+63288881007",
+    "services": ["pawn", "redeem", "lhui_pass"],
+    "estimatedWaitMins": 4,
+    "sample": true,
+    "lastVerified": "2026-11-30"
+  },
+  {
+    "id": "br-cebu-colon",
+    "name": "Colon Downtown Cebu Branch",
+    "address": "Colon St. cor. Osmena Blvd., Cebu City",
+    "city": "Cebu City",
+    "lat": 10.2966,
+    "lng": 123.8986,
+    "hours": {
+      "mon": "08:00-18:00",
+      "tue": "08:00-18:00",
+      "wed": "08:00-18:00",
+      "thu": "08:00-18:00",
+      "fri": "08:00-18:00",
+      "sat": "08:30-17:00",
+      "sun": "closed"
+    },
+    "phone": "+63322551008",
+    "services": ["pawn", "renew", "redeem", "lhui_pass"],
+    "estimatedWaitMins": 5,
+    "sample": true,
+    "lastVerified": "2026-11-30"
+  }
+]

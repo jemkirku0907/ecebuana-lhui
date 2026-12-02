@@ -166,7 +166,7 @@ export function NfcCardClient({ cardId }: NfcCardClientProps) {
       // Ignore storage errors
     }
     router.push(
-      `/?view=truecost&card=${encodeURIComponent(card.cardId)}&pts=${card.points}&apply24k=1`
+      `/app?view=truecost&card=${encodeURIComponent(card.cardId)}&pts=${card.points}&apply24k=1`
     );
   };
 
@@ -177,11 +177,11 @@ export function NfcCardClient({ cardId }: NfcCardClientProps) {
         {/* Top Nav + NTAG213 Offline Pill */}
         <div className="mb-4 flex w-full items-center justify-between">
           <Link
-            href="/"
+            href="/app"
             className="inline-flex items-center gap-0.5 text-[15px] font-medium text-[#0B63B2] active:opacity-60"
           >
             <ChevronLeft className="h-4 w-4" />
-            <span>Home</span>
+            <span>Back</span>
           </Link>
           <span className="text-[11px] font-medium text-[#8E8E93]">
             {card.cardId}

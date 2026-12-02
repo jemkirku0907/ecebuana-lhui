@@ -14,11 +14,13 @@ import {
   Clock,
   LayoutDashboard,
   ListChecks,
+  Lock,
   MessageSquare,
   Nfc,
   RotateCcw,
   Search,
   Send,
+  Settings,
   ShieldAlert,
   ShieldCheck,
   Smartphone,
@@ -34,7 +36,6 @@ import {
   MARITES_TICKET,
   type CardState,
   type PawnTicketDemo,
-  type SupportedLocale,
 } from "@/lib/demoData";
 import {
   calculatePawnCosts,
@@ -46,6 +47,9 @@ import { buildIponPlans, calculateFundingProgress } from "@/lib/plan";
 import { evaluateDebtTrapRisk } from "@/lib/risk";
 import { runLhuiLocalFallback } from "@/lib/lhuiFallback";
 import { apiUrl } from "@/lib/basePath";
+import { usePreferences } from "@/lib/preferences";
+import { getBranchById } from "@/lib/branches";
+import { TurnstileGate } from "@/components/TurnstileGate";
 
 type ConsoleTab = "desk" | "queue" | "impact" | "assist";
 
@@ -55,9 +59,20 @@ export function BranchConsoleClient() {
     searchParams.get("code") || MARITES_TICKET.passCode
   ).toUpperCase();
 
+  const { lang: locale, selectedBranchId } = usePreferences();
+  const activeBranch = useMemo(
+    () => getBranchById(selectedBranchId),
+    [selectedBranchId]
+  );
+
+  const [staffAuthed, setStaffAuthed] = useState(false);
+  const [turnstileReady, setTurnstileReady] = useState(false);
+  const [staffPinInput, setStaffPinInput] = useState("");
+  const [staffLoginErr, setStaffLoginErr] = useState<string | null>(null);
+  const [staffLoggingIn, setStaffLoggingIn] = useState(false);
+
   const [activeTab, setActiveTab] = useState<ConsoleTab>("desk");
   const [lookupInput, setLookupInput] = useState(initialCode);
-  const [locale, setLocale] = useState<SupportedLocale>("tl");
   const [pass, setPass] = useState<PawnTicketDemo>(MARITES_TICKET);
   const [card, setCard] = useState<CardState>(INITIAL_CARD_STATE);
   const [lookupError, setLookupError] = useState<string | null>(null);
@@ -104,6 +119,47 @@ export function BranchConsoleClient() {
       setLookupError("Unable to reach server; showing cached Marites demo.");
     }
   }, []);
+
+  useEffect(() => {
+    fetch(apiUrl("/api/staff/login"), { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (json: { authenticated?: boolean; turnstileVerified?: boolean } | null) => {
+          if (json?.authenticated) setStaffAuthed(true);
+          if (json?.turnstileVerified) setTurnstileReady(true);
+        }
+      )
+      .catch(() => {
+        // Offline / static export mode
+      });
+  }, []);
+
+  const handleStaffLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStaffLoginErr(null);
+    setStaffLoggingIn(true);
+    try {
+      const res = await fetch(apiUrl("/api/staff/login"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: staffPinInput.trim() }),
+      });
+      if (res.ok) {
+        setStaffAuthed(true);
+        return;
+      }
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      setStaffLoginErr(json.error || "Hindi ma-verify ang Staff PIN.");
+    } catch {
+      if (staffPinInput.trim() === "2424") {
+        setStaffAuthed(true);
+      } else {
+        setStaffLoginErr("Maling Staff PIN. Demo PIN: 2424");
+      }
+    } finally {
+      setStaffLoggingIn(false);
+    }
+  };
 
   useEffect(() => {
     loadPass(initialCode);
@@ -180,7 +236,11 @@ export function BranchConsoleClient() {
     fetch(apiUrl("/api/lhui"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "talking_points", context: ctx }),
+      body: JSON.stringify({
+        action: "talking_points",
+        lang: locale,
+        context: ctx,
+      }),
     })
       .then((res) => (res.ok ? res.json() : null))
       .then(
@@ -363,7 +423,11 @@ export function BranchConsoleClient() {
       const res = await fetch(apiUrl("/api/lhui"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "teller_assist", context: ctx }),
+        body: JSON.stringify({
+          action: "teller_assist",
+          lang: locale,
+          context: ctx,
+        }),
       });
       if (res.ok) {
         const json = (await res.json()) as {
@@ -401,6 +465,86 @@ export function BranchConsoleClient() {
 
   const discountPeso = calculatePointsDiscount(card.points);
 
+  if (!staffAuthed) {
+    return (
+      <main className="mx-auto flex min-h-screen w-full max-w-[420px] flex-col justify-center bg-[#F2F2F7] px-5 py-10">
+        <div className="ios-card p-6">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#003876] text-white">
+                <Lock className="h-5 w-5" />
+              </div>
+              <div>
+                <h1 className="text-base font-bold text-[#1C1C1E]">
+                  Staff Console Login
+                </h1>
+                <p className="text-xs text-[#636366]">{activeBranch.name}</p>
+              </div>
+            </div>
+            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+              Demo
+            </span>
+          </div>
+
+          <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
+            Demo mode only. Walang totoong customer data. Demo Staff PIN:{" "}
+            <strong className="font-mono text-slate-900">2424</strong>
+          </p>
+
+          <div className="mt-4">
+            <TurnstileGate
+              label="Human verification bago mag-login"
+              onVerified={() => setTurnstileReady(true)}
+            />
+          </div>
+
+          <form onSubmit={handleStaffLogin} className="mt-4 space-y-3">
+            <div>
+              <label
+                htmlFor="staff-pin"
+                className="block text-xs font-semibold text-slate-700"
+              >
+                Staff PIN
+              </label>
+              <input
+                id="staff-pin"
+                type="password"
+                inputMode="numeric"
+                value={staffPinInput}
+                onChange={(e) => setStaffPinInput(e.target.value)}
+                placeholder="Enter Staff PIN (2424)"
+                className="mt-1 min-h-[48px] w-full rounded-xl border border-slate-200 bg-slate-50 px-4 font-mono text-base font-semibold text-slate-900 outline-none focus:border-[#0B5ED7] focus:bg-white"
+              />
+            </div>
+
+            {staffLoginErr && (
+              <p className="text-xs font-semibold text-red-600">
+                {staffLoginErr}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={!turnstileReady || staffLoggingIn || staffPinInput.length < 4}
+              className="min-h-[48px] w-full rounded-xl bg-[#003876] text-sm font-bold text-white transition hover:bg-[#0B5ED7] disabled:bg-slate-300"
+            >
+              {staffLoggingIn ? "Verifying..." : "Enter Staff Console"}
+            </button>
+          </form>
+
+          <div className="mt-4 text-center">
+            <Link
+              href="/"
+              className="text-xs font-semibold text-[#0B5ED7] hover:underline"
+            >
+              Bumalik sa Landing Page
+            </Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   const navTabs: Array<{
     id: ConsoleTab;
     label: string;
@@ -435,44 +579,27 @@ export function BranchConsoleClient() {
                     Branch Staff Console
                   </h1>
                   <span className="rounded-full bg-[#EDF5FC] px-2.5 py-0.5 text-[11px] font-semibold text-[#003876]">
-                    Market! Market! BGC
+                    {activeBranch.name}
+                  </span>
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                    Demo
                   </span>
                 </div>
                 <p className="text-xs text-[#636366]">
-                  Counter 2 • Simulated Core Sync (Demo)
+                  Counter 2 • Sample data only
                 </p>
               </div>
             </div>
 
-            {/* Right Controls: Properly spaced & non-overlapping on mobile */}
+            {/* Right Controls */}
             <div className="flex flex-wrap items-center gap-2">
-              <div
-                role="tablist"
-                aria-label="Script Language"
-                className="inline-flex shrink-0 items-center rounded-xl bg-[#F2F2F7] p-1 text-xs font-semibold"
+              <Link
+                href="/settings"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#F2F2F7] px-3 py-2 text-xs font-semibold text-[#1C1C1E] hover:bg-[#E5E5EA]"
               >
-                {(
-                  [
-                    { id: "tl", label: "Taglish" },
-                    { id: "ceb", label: "Bisaya" },
-                    { id: "en", label: "English" },
-                  ] as const
-                ).map((lang) => (
-                  <button
-                    key={lang.id}
-                    type="button"
-                    onClick={() => setLocale(lang.id)}
-                    className={`whitespace-nowrap rounded-lg px-2.5 py-1 transition ${
-                      locale === lang.id
-                        ? "bg-white text-[#1C1C1E] shadow-xs"
-                        : "text-[#636366]"
-                    }`}
-                  >
-                    {lang.label}
-                  </button>
-                ))}
-              </div>
-
+                <Settings className="h-3.5 w-3.5" />
+                <span>Settings</span>
+              </Link>
               <Link
                 href={`/card/${card.cardId}?p=${card.points}&q=${card.queueNumber}`}
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#003876] px-3 py-2 text-xs font-semibold text-white active:opacity-85"
@@ -481,7 +608,7 @@ export function BranchConsoleClient() {
                 <span>24K Card</span>
               </Link>
               <Link
-                href="/"
+                href="/app"
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-[#003876] ring-1 ring-[#E5E5EA] hover:bg-[#F2F2F7]"
               >
                 <Smartphone className="h-3.5 w-3.5" />
@@ -609,7 +736,7 @@ export function BranchConsoleClient() {
                     </h2>
                     <p className="text-sm text-blue-100">
                       {pass.itemName} • {pass.renewals} renewals • {pass.daysLeft}{" "}
-                      days left
+                      days left • {activeBranch.name}
                     </p>
                   </div>
 

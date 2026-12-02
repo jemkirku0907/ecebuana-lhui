@@ -1,16 +1,17 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
+import { PreferencesProvider } from "@/lib/preferences";
 
 export const metadata: Metadata = {
-  title: "eCebuana × Lhui — Pawn Redemption & 24K NFC Card",
+  title: "Lhui Pawn Assistant",
   description:
-    "Installable mobile-first pawn redemption assistant, physical 24K NFC Good-Payer Card, and Cebuana branch staff console.",
+    "Mobile-first pawn redemption assistant, 24K NFC card experience, branch finder, and staff console.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "eCebuana × Lhui",
+    title: "Lhui Pawn",
   },
 };
 
@@ -18,7 +19,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  themeColor: "#00338D",
+  themeColor: "#003876",
 };
 
 export default function RootLayout({
@@ -28,9 +29,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-[#F2F2F7] text-[#1C1C1E] antialiased selection:bg-[#00338D]/15">
+      <body className="min-h-screen bg-[#F2F2F7] text-[#1C1C1E] antialiased selection:bg-[#0B5ED7]/15">
         <ServiceWorkerRegistrar />
-        {children}
+        <PreferencesProvider>{children}</PreferencesProvider>
       </body>
     </html>
   );

@@ -18,6 +18,7 @@ import {
   Gem,
   Home,
   Landmark,
+  MapPin,
   MessageSquare,
   PiggyBank,
   PlusCircle,
@@ -25,6 +26,7 @@ import {
   Receipt,
   RotateCcw,
   Send,
+  Settings,
   ShieldCheck,
   Smartphone,
   Sparkles,
@@ -36,7 +38,6 @@ import {
   MARITES_TICKET,
   type CardState,
   type PawnTicketDemo,
-  type SupportedLocale,
 } from "@/lib/demoData";
 import { calculatePawnCosts, formatPeso, formatPesoExact } from "@/lib/cost";
 import {
@@ -47,6 +48,10 @@ import {
 import { evaluateDebtTrapRisk } from "@/lib/risk";
 import { getDictionary, interpolate } from "@/lib/i18n";
 import { apiUrl } from "@/lib/basePath";
+import { usePreferences } from "@/lib/preferences";
+import { getBranchById } from "@/lib/branches";
+import { LhuiLogoMark } from "@/components/LhuiLogoMark";
+import { TurnstileGate } from "@/components/TurnstileGate";
 
 type ScreenView = "home" | "send" | "truecost" | "plan" | "pass";
 type AccountTab = "wallet" | "savings";
@@ -70,10 +75,23 @@ export function CustomerPwaClient() {
     return urlApply24k ? "truecost" : "home";
   });
 
+  const {
+    lang: locale,
+    voiceEnabled,
+    speechSupported,
+    selectedBranchId,
+    markHasSavedData,
+    resetAllLocalDemoData,
+  } = usePreferences();
+
+  const selectedBranch = useMemo(
+    () => getBranchById(selectedBranchId),
+    [selectedBranchId]
+  );
+
   const [accountTab, setAccountTab] = useState<AccountTab>("wallet");
   const [hideBalance, setHideBalance] = useState<boolean>(false);
-  const [locale, setLocale] = useState<SupportedLocale>("tl");
-  const [smsLocale, setSmsLocale] = useState<"tl" | "ceb">("ceb");
+  const [turnstileReady, setTurnstileReady] = useState<boolean>(false);
   const [ticket, setTicket] = useState<PawnTicketDemo>(MARITES_TICKET);
   const [walletBalance, setWalletBalance] = useState<number>(1000);
   const [savingsBalance, setSavingsBalance] = useState<number>(3047.78);
@@ -197,7 +215,16 @@ export function CustomerPwaClient() {
     }
   }, []);
 
+  useEffect(() => {
+    setTicket((prev) =>
+      prev.branchName === selectedBranch.name
+        ? prev
+        : { ...prev, branchName: selectedBranch.name }
+    );
+  }, [selectedBranch.name]);
+
   const handleSelectPlan = (tier: PlanTier) => {
+    markHasSavedData();
     const next = { ...ticket, selectedPlan: tier };
     setTicket(next);
     if (tier !== "fast") setIncomeAck(false);
@@ -207,6 +234,7 @@ export function CustomerPwaClient() {
   const handlePartialIponDeposit = (
     channel: "eCebuana Wallet" | "GCash" | "Maya"
   ) => {
+    markHasSavedData();
     const amount = activePlan.dailyAmount;
     const nextSaved = Math.min(costs.redeemToday, ticket.savedAmount + amount);
     const next = { ...ticket, savedAmount: nextSaved };
@@ -231,6 +259,7 @@ export function CustomerPwaClient() {
   };
 
   const handleResetDemo = async () => {
+    resetAllLocalDemoData();
     setTicket(MARITES_TICKET);
     setWalletBalance(1000);
     setSavingsBalance(3047.78);
@@ -344,9 +373,11 @@ export function CustomerPwaClient() {
 
   const milestoneRemaining = activePlan.dailyAmount * 3;
   const milestoneSmsText =
-    smsLocale === "ceb"
+    locale === "ceb"
       ? `Maayong buntag Ate Marites! 3 ka adlaw na lang, ${formatPeso(milestoneRemaining)} na lang ang kuwang para matubos ang imong ${ticket.itemName} sa Dec 17!`
-      : `Magandang umaga Ate Marites! 3 araw na lang, ${formatPeso(milestoneRemaining)} na lang ang kulang para matubos ang ${ticket.itemName} mo sa Dec 17!`;
+      : locale === "en"
+        ? `Good morning Ate Marites! Just 3 days left and ${formatPeso(milestoneRemaining)} remaining to redeem your ${ticket.itemName} on Dec 17!`
+        : `Magandang umaga Ate Marites! 3 araw na lang, ${formatPeso(milestoneRemaining)} na lang ang kulang para matubos ang ${ticket.itemName} mo sa Dec 17!`;
 
   /* =========================================================================
      SCREEN 01 — eCebuana 2.0 Home (Apple HIG + Docked Bottom Nav)
@@ -357,22 +388,29 @@ export function CustomerPwaClient() {
         {/* Top White Header */}
         <header className="shrink-0 bg-white px-5 pb-3 pt-4 border-b border-slate-100">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#003876] text-sm font-bold text-white shadow-xs">
-                C
-              </div>
+            <Link href="/" className="flex items-center gap-2.5">
+              <LhuiLogoMark size={32} />
               <span className="text-lg font-bold tracking-tight text-[#003876]">
-                eCebuana
+                Lhui
               </span>
-            </div>
-
-            <Link
-              href={`/card/${ticket.cardId}?p=${points24k}&q=${ticket.queueNumber}`}
-              className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-slate-800 active:opacity-80 tabular-nums"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-              <span>24K • {points24k} pts</span>
             </Link>
+
+            <div className="flex items-center gap-2">
+              <Link
+                href={`/card/${ticket.cardId}?p=${points24k}&q=${ticket.queueNumber}`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-slate-800 active:opacity-80 tabular-nums"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                <span>24K • {points24k} pts</span>
+              </Link>
+              <Link
+                href="/settings"
+                aria-label="Open Settings"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+              >
+                <Settings className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
 
           {/* Strictly My Wallet | My Savings Segmented Switcher */}
@@ -569,11 +607,11 @@ export function CustomerPwaClient() {
               <span className="text-[11px]">24K NFC</span>
             </Link>
             <Link
-              href="/branch"
+              href="/branches"
               className="flex flex-col items-center justify-center rounded-xl py-1 text-slate-400 hover:text-slate-600"
             >
-              <Building2 className="mb-0.5 h-5 w-5" />
-              <span className="text-[11px]">Branch</span>
+              <MapPin className="mb-0.5 h-5 w-5" />
+              <span className="text-[11px]">Branches</span>
             </Link>
           </div>
         </nav>
@@ -769,47 +807,32 @@ export function CustomerPwaClient() {
               <span>Home</span>
             </button>
             <span className="text-sm font-bold text-slate-900">True Cost</span>
-            <button
-              type="button"
-              onClick={() =>
-                speakSummary(
-                  `Gross redemption ay ${costs.redeemToday} pesos. Less ${progress.savedAmount} pesos naipon, ${progress.remainingAmount} pesos na lang ang kulang.`
-                )
-              }
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition ${
-                speaking
-                  ? "bg-[#0B5ED7] text-white"
-                  : "bg-blue-50 text-[#0B5ED7] hover:bg-blue-100"
-              }`}
-            >
-              <Volume2 className="h-3.5 w-3.5" />
-              <span>{speaking ? "Playing..." : "Listen"}</span>
-            </button>
-          </div>
-
-          {/* Language Switcher */}
-          <div className="px-4 pb-2.5 pt-1">
-            <div className="grid grid-cols-3 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
-              {(
-                [
-                  { id: "tl", label: "Taglish" },
-                  { id: "ceb", label: "Bisaya" },
-                  { id: "en", label: "English" },
-                ] as const
-              ).map((l) => (
+            <div className="flex items-center gap-1.5">
+              {voiceEnabled && speechSupported && (
                 <button
-                  key={l.id}
                   type="button"
-                  onClick={() => setLocale(l.id)}
-                  className={`rounded-lg py-1 transition ${
-                    locale === l.id
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-500"
+                  onClick={() =>
+                    speakSummary(
+                      `Gross redemption ay ${costs.redeemToday} pesos. Less ${progress.savedAmount} pesos naipon, ${progress.remainingAmount} pesos na lang ang kulang.`
+                    )
+                  }
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition ${
+                    speaking
+                      ? "bg-[#0B5ED7] text-white"
+                      : "bg-blue-50 text-[#0B5ED7] hover:bg-blue-100"
                   }`}
                 >
-                  {l.label}
+                  <Volume2 className="h-3.5 w-3.5" />
+                  <span>{speaking ? "Playing..." : "Listen"}</span>
                 </button>
-              ))}
+              )}
+              <Link
+                href="/settings"
+                aria-label="Open Settings"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
+              >
+                <Settings className="h-4 w-4" />
+              </Link>
             </div>
           </div>
         </header>
@@ -988,22 +1011,33 @@ export function CustomerPwaClient() {
               <span>True Cost</span>
             </button>
             <span className="text-sm font-bold text-slate-900">Ipon Plan</span>
-            <button
-              type="button"
-              onClick={() =>
-                speakSummary(
-                  `Base sa kita mo na ${ticket.dailyIncome} pesos kada araw, mas ligtas ang Balanced Plan na 260 pesos per day para buo ang tubos sa Dec 17.`
-                )
-              }
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition ${
-                speaking
-                  ? "bg-[#0B5ED7] text-white"
-                  : "bg-blue-50 text-[#0B5ED7] hover:bg-blue-100"
-              }`}
-            >
-              <Volume2 className="h-3.5 w-3.5" />
-              <span>{speaking ? "Playing..." : "Listen"}</span>
-            </button>
+            <div className="flex items-center gap-1.5">
+              {voiceEnabled && speechSupported && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    speakSummary(
+                      `Base sa kita mo na ${ticket.dailyIncome} pesos kada araw, mas ligtas ang Balanced Plan na 260 pesos per day para buo ang tubos sa Dec 17.`
+                    )
+                  }
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition ${
+                    speaking
+                      ? "bg-[#0B5ED7] text-white"
+                      : "bg-blue-50 text-[#0B5ED7] hover:bg-blue-100"
+                  }`}
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                  <span>{speaking ? "Playing..." : "Listen"}</span>
+                </button>
+              )}
+              <Link
+                href="/settings"
+                aria-label="Open Settings"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
+              >
+                <Settings className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
         </header>
 
@@ -1203,6 +1237,14 @@ export function CustomerPwaClient() {
               </p>
             )}
           </div>
+
+          {/* Turnstile verification before creating Branch Handoff Pass */}
+          {!turnstileReady && (
+            <TurnstileGate
+              label="I-verify bago gumawa ng Branch Pass"
+              onVerified={() => setTurnstileReady(true)}
+            />
+          )}
         </div>
 
         {/* Sticky Bottom Action Bar */}
@@ -1210,7 +1252,14 @@ export function CustomerPwaClient() {
           <button
             type="button"
             disabled={risk.requiresIncomeAck && !incomeAck}
-            onClick={() => setView("pass")}
+            onClick={() => {
+              markHasSavedData();
+              void syncPassToServer({
+                ...ticket,
+                branchName: selectedBranch.name,
+              });
+              setView("pass");
+            }}
             className="w-full rounded-xl bg-[#0B5ED7] py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#003876] disabled:bg-slate-300"
           >
             {confirmLabel}
@@ -1271,49 +1320,51 @@ export function CustomerPwaClient() {
             {ticket.passCode}
           </div>
           <div className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#0B5ED7]">
-            Dec 17 Redemption Day • Est. 3 min wait
+            Dec 17 Redemption Day • Est. {selectedBranch.estimatedWaitMins} min wait
           </div>
-          <p className="mt-1.5 text-xs text-slate-500">
-            {ticket.branchName} • {ticket.slotTime} Slot
+          <p className="mt-1.5 text-xs font-semibold text-slate-800">
+            {selectedBranch.name} • {ticket.slotTime} Slot
+          </p>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            {selectedBranch.address} (Sample data)
           </p>
 
-          <Link
-            href={`/branch?code=${ticket.passCode}`}
-            className="mt-3 inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-[#003876] hover:bg-slate-200"
-          >
-            <span>Open Teller Console ({ticket.passCode})</span>
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Link>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <Link
+              href="/branches"
+              className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              <MapPin className="h-3.5 w-3.5 text-[#0B5ED7]" />
+              <span>Palitan ang branch</span>
+            </Link>
+            <Link
+              href={`/branch?code=${ticket.passCode}`}
+              className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-[#003876] hover:bg-slate-200"
+            >
+              <span>Teller Console</span>
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </section>
 
-        {/* Authentic SMS Bubble Preview */}
+        {/* Authentic SMS Bubble Preview (Follows Settings language) */}
         <section className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
           <div className="mb-2 flex items-center justify-between">
             <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
               <MessageSquare className="h-3.5 w-3.5 text-[#0B5ED7]" />
               SMS MILESTONE NUDGE
             </span>
-            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[10px] font-semibold">
-              {(
-                [
-                  { id: "tl", label: "Taglish" },
-                  { id: "ceb", label: "Bisaya" },
-                ] as const
-              ).map((sl) => (
-                <button
-                  key={sl.id}
-                  type="button"
-                  onClick={() => setSmsLocale(sl.id)}
-                  className={`rounded-md px-2 py-0.5 ${
-                    smsLocale === sl.id
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-500"
-                  }`}
-                >
-                  {sl.label}
-                </button>
-              ))}
-            </div>
+            <Link
+              href="/settings"
+              className="text-[11px] font-semibold text-[#0B5ED7]"
+            >
+              {locale === "ceb"
+                ? "Bisaya"
+                : locale === "en"
+                  ? "English"
+                  : "Taglish"}{" "}
+              (Settings)
+            </Link>
           </div>
 
           <div className="rounded-2xl rounded-tl-sm bg-slate-100 px-3.5 py-2.5 text-xs leading-relaxed text-slate-700">
