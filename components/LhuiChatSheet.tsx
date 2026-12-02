@@ -12,7 +12,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   ImagePlus,
-  MessageCircle,
   Send,
   Volume2,
   X,
@@ -37,7 +36,29 @@ import {
 } from "@/lib/lhuiChat";
 import { apiUrl } from "@/lib/basePath";
 import { speakWithElevenLabsOrFallback } from "@/lib/tts";
-import { LhuiLogoMark } from "@/components/LhuiLogoMark";
+
+function LhuiMascotFace({
+  size = 34,
+  className = "",
+}: {
+  size?: number;
+  className?: string;
+}) {
+  return (
+    <span
+      style={{ width: size, height: size }}
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#EAF1F9] ring-1 ring-[#0B3D75]/15 ${className}`}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={apiUrl("/mascot/lhui-mascot.png")}
+        alt="Lhui mascot"
+        className="h-full w-full object-contain select-none"
+        style={{ transform: "scale(2.15) translate(-9%, 22%)" }}
+      />
+    </span>
+  );
+}
 
 interface ChatMessage {
   id: string;
@@ -395,7 +416,7 @@ export function LhuiChatPanel({
       {/* Header */}
       <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
         <div className="flex items-center gap-2.5">
-          <LhuiLogoMark size={30} />
+          <LhuiMascotFace size={36} />
           <div>
             <p className="text-sm font-bold text-slate-900">
               {mode === "staff" ? "Lhui Teller Copilot" : "Tanungin si Lhui"}
@@ -624,9 +645,9 @@ function LhuiChatDockInner() {
             <button
               type="button"
               onClick={() => setOpen(true)}
-              className="pointer-events-auto inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#003876] px-3.5 text-xs font-bold text-white shadow-lg transition hover:bg-[#0B5ED7]"
+              className="pointer-events-auto inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#0B3D75] pl-1.5 pr-4 text-xs font-bold text-white shadow-lg ring-1 ring-white/20 transition hover:bg-[#0B5ED7]"
             >
-              <MessageCircle className="h-4 w-4" />
+              <LhuiMascotFace size={34} className="bg-white ring-2 ring-white/80" />
               <span>Tanungin si Lhui</span>
             </button>
           </div>
