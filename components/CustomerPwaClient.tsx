@@ -68,7 +68,7 @@ import { getBranchById } from "@/lib/branches";
 import { LhuiLogoMark } from "@/components/LhuiLogoMark";
 import { TurnstileGate } from "@/components/TurnstileGate";
 
-type ScreenView = "home" | "send" | "truecost" | "plan" | "pass";
+type ScreenView = "home" | "pawn" | "send" | "truecost" | "plan" | "pass";
 type AccountTab = "wallet" | "savings";
 
 export function CustomerPwaClient() {
@@ -80,6 +80,7 @@ export function CustomerPwaClient() {
   const [view, setView] = useState<ScreenView>(() => {
     if (
       initialViewParam === "home" ||
+      initialViewParam === "pawn" ||
       initialViewParam === "send" ||
       initialViewParam === "truecost" ||
       initialViewParam === "plan" ||
@@ -543,6 +544,139 @@ export function CustomerPwaClient() {
         ? `Good morning Ate Marites! Just 3 days left and ${formatPeso(milestoneRemaining)} remaining to redeem your ${ticket.itemName} on Dec 17!`
         : `Magandang umaga Ate Marites! 3 araw na lang, ${formatPeso(milestoneRemaining)} na lang ang kulang para matubos ang ${ticket.itemName} mo sa Dec 17!`;
 
+  const addTicketModal = showAddModal ? (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Add Pawn Ticket"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 sm:items-center"
+    >
+      <div className="w-full max-w-[366px] rounded-[24px] bg-white p-5 shadow-2xl">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold text-slate-900">
+            Add Pawn Ticket
+          </h2>
+          <button
+            type="button"
+            onClick={() => setShowAddModal(false)}
+            className="text-xs font-semibold text-slate-500"
+          >
+            Isara
+          </button>
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setAddMode("scan")}
+            className={`rounded-lg py-1.5 ${
+              addMode === "scan"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-500"
+            }`}
+          >
+            Scan Ticket (Demo)
+          </button>
+          <button
+            type="button"
+            onClick={() => setAddMode("manual")}
+            className={`rounded-lg py-1.5 ${
+              addMode === "manual"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-500"
+            }`}
+          >
+            Manual Entry
+          </button>
+        </div>
+
+        {addMode === "scan" && (
+          <div className="mt-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-3 text-center">
+            <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3.5 text-xs font-semibold text-[#0B5ED7] ring-1 ring-slate-200">
+              <Camera className="h-4 w-4" />
+              <span>Upload / Take Ticket Photo</span>
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handleSimulateScan}
+                className="hidden"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={handleSimulateScan}
+              className="mt-2 block w-full text-xs font-semibold text-[#003876] underline"
+            >
+              Use Sample Ticket Photo (Demo OCR)
+            </button>
+            {scanStatus && (
+              <p className="mt-2 text-[11px] font-medium text-emerald-700">
+                {scanStatus}
+              </p>
+            )}
+          </div>
+        )}
+
+        <form onSubmit={handleSaveNewTicket} className="mt-3 space-y-2.5">
+          <input
+            type="text"
+            required
+            value={draftName}
+            onChange={(e) => setDraftName(e.target.value)}
+            placeholder="Item Name (e.g. Makita Drill / Gold Ring)"
+            className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="number"
+              min={100}
+              required
+              value={draftPrincipal}
+              onChange={(e) => setDraftPrincipal(e.target.value)}
+              placeholder="Principal (₱)"
+              className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm tabular-nums"
+            />
+            <input
+              type="number"
+              min={1}
+              max={10}
+              step="0.5"
+              value={draftRate}
+              onChange={(e) => setDraftRate(e.target.value)}
+              placeholder="Rate % / mo"
+              className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm tabular-nums"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="text"
+              value={draftDue}
+              onChange={(e) => setDraftDue(e.target.value)}
+              placeholder="Maturity (e.g. Dec 28)"
+              className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm"
+            />
+            <input
+              type="number"
+              min={1}
+              max={120}
+              value={draftDaysLeft}
+              onChange={(e) => setDraftDaysLeft(e.target.value)}
+              placeholder="Days left"
+              className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm tabular-nums"
+            />
+          </div>
+          <button
+            type="submit"
+            className="min-h-[48px] w-full rounded-xl bg-[#0B5ED7] text-sm font-bold text-white"
+          >
+            Review &amp; Save Ticket
+          </button>
+        </form>
+      </div>
+    </div>
+  ) : null;
+
   /* =========================================================================
      SCREEN 01 — eCebuana 2.0 Home (Apple HIG + Docked Bottom Nav)
      ========================================================================= */
@@ -659,7 +793,7 @@ export function CustomerPwaClient() {
                   { label: "Send Money", icon: Send, target: "send", highlight: false },
                   { label: "Buy Load", icon: Smartphone, target: "send", highlight: false },
                   { label: "Pay Bills", icon: Receipt, target: "send", highlight: false },
-                  { label: "Lhui Pawn", icon: Gem, target: "truecost", highlight: true },
+                  { label: "Lhui Pawn", icon: Gem, target: "pawn", highlight: true },
                 ] as const
               ).map((action) => {
                 const Icon = action.icon;
@@ -831,7 +965,7 @@ export function CustomerPwaClient() {
             </button>
             <button
               type="button"
-              onClick={() => setView("truecost")}
+              onClick={() => setView("pawn")}
               className="flex flex-col items-center justify-center rounded-xl py-1 text-slate-400 hover:text-slate-600"
             >
               <Gem className="mb-0.5 h-5 w-5" />
@@ -854,139 +988,199 @@ export function CustomerPwaClient() {
           </div>
         </nav>
         {pointsSheetModal}
-        {/* Add / Scan Pawn Ticket Modal */}
-        {showAddModal && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Add Pawn Ticket"
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-4 sm:items-center"
-          >
-            <div className="w-full max-w-[366px] rounded-[24px] bg-white p-5 shadow-2xl">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold text-slate-900">
-                  Add Pawn Ticket
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="text-xs font-semibold text-slate-500"
-                >
-                  Isara
-                </button>
-              </div>
+        {addTicketModal}
+      </main>
+    );
+  }
 
-              <div className="mt-3 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
-                <button
-                  type="button"
-                  onClick={() => setAddMode("scan")}
-                  className={`rounded-lg py-1.5 ${
-                    addMode === "scan"
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-500"
-                  }`}
-                >
-                  Scan Ticket (Demo)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAddMode("manual")}
-                  className={`rounded-lg py-1.5 ${
-                    addMode === "manual"
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-500"
-                  }`}
-                >
-                  Manual Entry
-                </button>
-              </div>
-
-              {addMode === "scan" && (
-                <div className="mt-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-3 text-center">
-                  <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3.5 text-xs font-semibold text-[#0B5ED7] ring-1 ring-slate-200">
-                    <Camera className="h-4 w-4" />
-                    <span>Upload / Take Ticket Photo</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      onChange={handleSimulateScan}
-                      className="hidden"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleSimulateScan}
-                    className="mt-2 block w-full text-xs font-semibold text-[#003876] underline"
-                  >
-                    Use Sample Ticket Photo (Demo OCR)
-                  </button>
-                  {scanStatus && (
-                    <p className="mt-2 text-[11px] font-medium text-emerald-700">
-                      {scanStatus}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <form onSubmit={handleSaveNewTicket} className="mt-3 space-y-2.5">
-                <input
-                  type="text"
-                  required
-                  value={draftName}
-                  onChange={(e) => setDraftName(e.target.value)}
-                  placeholder="Item Name (e.g. Makita Drill / Gold Ring)"
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900"
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="number"
-                    min={100}
-                    required
-                    value={draftPrincipal}
-                    onChange={(e) => setDraftPrincipal(e.target.value)}
-                    placeholder="Principal (₱)"
-                    className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm tabular-nums"
-                  />
-                  <input
-                    type="number"
-                    min={1}
-                    max={10}
-                    step="0.5"
-                    value={draftRate}
-                    onChange={(e) => setDraftRate(e.target.value)}
-                    placeholder="Rate % / mo"
-                    className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm tabular-nums"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    value={draftDue}
-                    onChange={(e) => setDraftDue(e.target.value)}
-                    placeholder="Maturity (e.g. Dec 28)"
-                    className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm"
-                  />
-                  <input
-                    type="number"
-                    min={1}
-                    max={120}
-                    value={draftDaysLeft}
-                    onChange={(e) => setDraftDaysLeft(e.target.value)}
-                    placeholder="Days left"
-                    className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm tabular-nums"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="min-h-[48px] w-full rounded-xl bg-[#0B5ED7] text-sm font-bold text-white"
-                >
-                  Review &amp; Save Ticket
-                </button>
-              </form>
-            </div>
+  /* =========================================================================
+     SCREEN 01B — Lhui Pawn Hub (Manage All Pawned Items)
+     ========================================================================= */
+  if (view === "pawn") {
+    return (
+      <main className="mx-auto flex min-h-screen w-full max-w-[390px] flex-col bg-[#F4F6F9]">
+        <header className="sticky top-0 z-20 shrink-0 border-b border-slate-100 bg-white">
+          <div className="flex items-center justify-between px-4 pb-3 pt-4">
+            <button
+              type="button"
+              onClick={() => setView("home")}
+              className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#0B5ED7]"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              <span>Home</span>
+            </button>
+            <span className="text-sm font-bold text-slate-900">Lhui Pawn</span>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-xl bg-[#003876] px-3 text-xs font-bold text-white hover:bg-[#0B5ED7]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Add</span>
+            </button>
           </div>
-        )}
+        </header>
+
+        <div className="flex-1 space-y-3 px-4 py-3 pb-24">
+          {/* Combined Overview Card */}
+          <section className="rounded-2xl bg-[#003876] p-4 text-white shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-200">
+                Total Remaining ({portfolio.length} items)
+              </span>
+              {portfolioTotals.urgentCount > 0 && (
+                <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold text-[#003876]">
+                  {portfolioTotals.urgentCount} nearing due
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums">
+              {formatPeso(portfolioTotals.totalOutstanding)}
+            </p>
+            <p className="mt-1 text-xs text-blue-100">
+              Tap any item below to view True Cost or update its Ipon Plan.
+            </p>
+          </section>
+
+          {/* All Pawned Items List */}
+          <section className="space-y-2.5">
+            {portfolio.map((item) => {
+              const itemCosts = calculatePawnCosts({
+                principal: item.principal,
+                monthlyRate: item.monthlyRate,
+                renewals: item.renewals,
+                daysLeft: item.daysLeft,
+                points24k: item.id === "item-galaxy-a54" ? points24k : 0,
+                applyPointsDiscount: item.id === "item-galaxy-a54",
+              });
+              const itemProg = calculateFundingProgress(
+                item.savedAmount,
+                itemCosts.redeemToday
+              );
+              const isUrgent = item.daysLeft <= 14;
+
+              return (
+                <div
+                  key={item.id}
+                  className={`rounded-2xl border bg-white p-4 shadow-xs ${
+                    isUrgent ? "border-amber-300" : "border-slate-200/80"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <h2 className="truncate text-sm font-bold text-slate-900">
+                        {item.itemName}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+                        Due {item.dueDateLabel} • Principal{" "}
+                        {formatPeso(item.principal)}
+                      </p>
+                    </div>
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        isUrgent
+                          ? "bg-red-50 text-red-700"
+                          : "bg-amber-50 text-amber-700"
+                      }`}
+                    >
+                      <Clock className="h-3 w-3 shrink-0" />
+                      {item.daysLeft}d left
+                    </span>
+                  </div>
+
+                  <div className="mt-3 flex items-baseline justify-between text-xs tabular-nums">
+                    <span className="font-bold text-[#003876]">
+                      {formatPeso(itemProg.remainingAmount)} remaining
+                    </span>
+                    <span className="text-slate-500">
+                      {itemProg.fundedPct}% saved
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-[#0B5ED7]"
+                      style={{ width: `${itemProg.fundedPct}%` }}
+                    />
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectPortfolioItem(item)}
+                      className="min-h-[38px] rounded-xl bg-blue-50 px-3 text-xs font-bold text-[#003876] hover:bg-blue-100"
+                    >
+                      True Cost
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveItemId(item.id);
+                        setTicket((prev) => ({
+                          ...prev,
+                          itemName: item.itemName,
+                          principal: item.principal,
+                          monthlyRate: item.monthlyRate,
+                          renewals: item.renewals,
+                          daysLeft: item.daysLeft,
+                          dueDateLabel: item.dueDateLabel,
+                          savedAmount: item.savedAmount,
+                          aiValueLow: item.aiValueLow,
+                          aiValueHigh: item.aiValueHigh,
+                          workCritical: item.workCritical,
+                        }));
+                        setView("plan");
+                      }}
+                      className="min-h-[38px] rounded-xl bg-[#0B5ED7] px-3 text-xs font-bold text-white hover:bg-[#003876]"
+                    >
+                      Ipon Plan
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        </div>
+
+        {/* Docked Bottom Navigation Bar */}
+        <nav
+          aria-label="Primary Navigation"
+          className="sticky bottom-0 shrink-0 border-t border-slate-200 bg-white px-3 pb-3 pt-2"
+        >
+          <div className="grid grid-cols-4 gap-1">
+            <button
+              type="button"
+              onClick={() => setView("home")}
+              className="flex flex-col items-center justify-center rounded-xl py-1 text-slate-400 hover:text-slate-600"
+            >
+              <Home className="mb-0.5 h-5 w-5" />
+              <span className="text-[11px]">Home</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("pawn")}
+              className="flex flex-col items-center justify-center rounded-xl py-1 font-semibold text-[#0B5ED7]"
+            >
+              <Gem className="mb-0.5 h-5 w-5" />
+              <span className="text-[11px]">Lhui Pawn</span>
+            </button>
+            <Link
+              href={`/card/${ticket.cardId}?p=${points24k}&q=${ticket.queueNumber}`}
+              className="flex flex-col items-center justify-center rounded-xl py-1 text-slate-400 hover:text-slate-600"
+            >
+              <Award className="mb-0.5 h-5 w-5" />
+              <span className="text-[11px]">24K NFC</span>
+            </Link>
+            <Link
+              href="/branches"
+              className="flex flex-col items-center justify-center rounded-xl py-1 text-slate-400 hover:text-slate-600"
+            >
+              <MapPin className="mb-0.5 h-5 w-5" />
+              <span className="text-[11px]">Branches</span>
+            </Link>
+          </div>
+        </nav>
+
+        {addTicketModal}
       </main>
     );
   }
@@ -1172,11 +1366,11 @@ export function CustomerPwaClient() {
           <div className="flex items-center justify-between px-4 pb-2 pt-4">
             <button
               type="button"
-              onClick={() => setView("home")}
+              onClick={() => setView("pawn")}
               className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#0B5ED7]"
             >
               <ChevronLeft className="h-4 w-4" />
-              <span>Home</span>
+              <span>Lhui Pawn</span>
             </button>
             <span className="text-sm font-bold text-slate-900">True Cost</span>
             <div className="flex items-center gap-1.5">
@@ -1210,6 +1404,29 @@ export function CustomerPwaClient() {
         </header>
 
         <div className="flex-1 space-y-3 px-4 py-3 pb-20">
+          {/* Quick Item Switcher when managing multiple pawned items */}
+          {portfolio.length > 1 && (
+            <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+              {portfolio.map((item) => {
+                const active = item.id === activeItemId;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelectPortfolioItem(item)}
+                    className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                      active
+                        ? "bg-[#003876] text-white"
+                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    {item.itemName}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Simplified Hero True Cost Card */}
           <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
             <div className="flex items-center justify-between gap-2">
