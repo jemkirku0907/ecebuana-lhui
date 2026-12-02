@@ -1,0 +1,860 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import {
+  AlertTriangle,
+  Award,
+  BarChart3,
+  BellRing,
+  Briefcase,
+  Building2,
+  CheckCircle2,
+  Clock,
+  MessageSquare,
+  Nfc,
+  RotateCcw,
+  Search,
+  Send,
+  ShieldAlert,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  TrendingDown,
+  Users,
+} from "lucide-react";
+import {
+  BRANCH_INCOMING_QUEUE,
+  BRANCH_INVENTORY_TREND_MOCK,
+  INITIAL_CARD_STATE,
+  MARITES_TICKET,
+  type CardState,
+  type PawnTicketDemo,
+  type SupportedLocale,
+} from "@/lib/demoData";
+import {
+  calculatePawnCosts,
+  calculatePointsDiscount,
+  formatPeso,
+  formatPesoExact,
+} from "@/lib/cost";
+import { buildIponPlans, calculateFundingProgress } from "@/lib/plan";
+import { evaluateDebtTrapRisk } from "@/lib/risk";
+import { runLhuiLocalFallback } from "@/lib/lhuiFallback";
+
+export function BranchConsoleClient() {
+  const searchParams = useSearchParams();
+  const initialCode = (searchParams.get("code") || MARITES_TICKET.passCode).toUpperCase();
+
+  const [lookupInput, setLookupInput] = useState(initialCode);
+  const [locale, setLocale] = useState<SupportedLocale>("tl");
+  const [pass, setPass] = useState<PawnTicketDemo>(MARITES_TICKET);
+  const [card, setCard] = useState<CardState>(INITIAL_CARD_STATE);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [statusBanner, setStatusBanner] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<"points" | "queue" | "reset" | null>(null);
+
+  const [talkingPoints, setTalkingPoints] = useState<string[]>([]);
+  const [talkingSource, setTalkingSource] = useState<"gemini" | "local-fallback">("local-fallback");
+
+  // P1 Lhui Teller Assist Q&A
+  const [staffQuestion, setStaffQuestion] = useState(
+    "Bakit ganito kalaki ang babayaran niya?"
+  );
+  const [assistAnswer, setAssistAnswer] = useState<string>("");
+  const [assistSource, setAssistSource] = useState<"gemini" | "local-fallback">("local-fallback");
+  const [assistLoading, setAssistLoading] = useState(false);
+
+  const loadPass = useCallback(async (codeToLoad: string) => {
+    const clean = codeToLoad.trim().toUpperCase();
+    if (!clean) return;
+    setLookupError(null);
+    try {
+      const res = await fetch(`/api/pass/${encodeURIComponent(clean)}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        setLookupError(`Pass code "${clean}" not found. Try LHUI-7K4M.`);
+        return;
+      }
+      const json = (await res.json()) as {
+        pass: PawnTicketDemo;
+        card: CardState;
+      };
+      setPass(json.pass);
+      setCard(json.card);
+    } catch {
+      setLookupError("Unable to reach server; showing cached Marites demo.");
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPass(initialCode);
+  }, [initialCode, loadPass]);
+
+  // Pure TypeScript calculations
+  const costs = useMemo(
+    () =>
+      calculatePawnCosts({
+        principal: pass.principal,
+        monthlyRate: pass.monthlyRate,
+        renewals: pass.renewals,
+        daysLeft: pass.daysLeft,
+        points24k: card.points,
+        applyPointsDiscount: true,
+      }),
+    [pass, card.points]
+  );
+
+  const progress = useMemo(
+    () => calculateFundingProgress(pass.savedAmount, costs.redeemToday),
+    [pass.savedAmount, costs.redeemToday]
+  );
+
+  const plans = useMemo(
+    () =>
+      buildIponPlans({
+        targetRedeemAmount: costs.redeemToday,
+        savedAmount: pass.savedAmount,
+        dailyIncome: pass.dailyIncome,
+        daysLeft: pass.daysLeft,
+      }),
+    [costs.redeemToday, pass.savedAmount, pass.dailyIncome, pass.daysLeft]
+  );
+
+  const activePlan =
+    plans.find((p) => p.id === pass.selectedPlan) ?? plans[1];
+
+  const risk = useMemo(
+    () =>
+      evaluateDebtTrapRisk({
+        renewals: pass.renewals,
+        planDailyAmount: activePlan.dailyAmount,
+        dailyIncome: pass.dailyIncome,
+        daysLeft: pass.daysLeft,
+        fundedPct: progress.fundedPct,
+        redeemCost: costs.redeemToday,
+        aiValueHigh: pass.aiValueHigh,
+        workCritical: pass.workCritical,
+      }),
+    [pass, activePlan.dailyAmount, progress.fundedPct, costs.redeemToday]
+  );
+
+  // Load 3 Recommended Teller Talking Points
+  useEffect(() => {
+    const ctx = {
+      locale,
+      itemName: pass.itemName,
+      principal: pass.principal,
+      monthlyRate: pass.monthlyRate,
+      renewals: pass.renewals,
+      daysLeft: pass.daysLeft,
+      points24k: card.points,
+      savedAmount: pass.savedAmount,
+      workCritical: pass.workCritical,
+      aiValueLow: pass.aiValueLow,
+      aiValueHigh: pass.aiValueHigh,
+    };
+
+    const local = runLhuiLocalFallback("talking_points", ctx);
+    setTalkingPoints(local.talkingPoints ?? []);
+
+    let cancelled = false;
+    fetch("/api/lhui", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "talking_points", context: ctx }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (json: {
+          source?: "gemini" | "local-fallback";
+          data?: { talkingPoints?: string[] };
+        } | null) => {
+          if (cancelled || !json?.data?.talkingPoints) return;
+          setTalkingPoints(json.data.talkingPoints);
+          setTalkingSource(json.source ?? "local-fallback");
+        }
+      )
+      .catch(() => {
+        // Local fallback already active
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [locale, pass, card.points]);
+
+  const handleAwardPoints = async () => {
+    setBusyAction("points");
+    try {
+      const res = await fetch(`/api/card/${encodeURIComponent(card.cardId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "award_points",
+          pointsDelta: 50,
+          note: "Teller Awarded Good-Payer Bonus (+50 pts • Demo)",
+        }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { card: CardState };
+        setCard(json.card);
+        setStatusBanner(
+          `Synced +50 Good-Payer Points to ${json.card.cardId} (Now ${json.card.points} pts = ${formatPesoExact(calculatePointsDiscount(json.card.points))} off). Tap NFC card to see live update.`
+        );
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleCallQueue = async () => {
+    setBusyAction("queue");
+    try {
+      const res = await fetch(`/api/card/${encodeURIComponent(card.cardId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "call_queue",
+          counterLabel: "Counter 2",
+        }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { card: CardState };
+        setCard(json.card);
+        setStatusBanner(
+          `Called Queue #${json.card.queueNumber} — Now Serving at Counter 2. Customer NFC card updated live.`
+        );
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleResetCard = async () => {
+    setBusyAction("reset");
+    try {
+      const res = await fetch(`/api/card/${encodeURIComponent(card.cardId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reset" }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { card: CardState };
+        setCard(json.card);
+        setStatusBanner("Card 24K-8841 reset to 420 pts and Queue Q-014 (waiting).");
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleAskTellerAssist = async (questionOverride?: string) => {
+    const q = (questionOverride ?? staffQuestion).trim();
+    if (!q) return;
+    if (questionOverride) setStaffQuestion(questionOverride);
+    setAssistLoading(true);
+    try {
+      const ctx = {
+        locale,
+        itemName: pass.itemName,
+        principal: pass.principal,
+        monthlyRate: pass.monthlyRate,
+        renewals: pass.renewals,
+        daysLeft: pass.daysLeft,
+        points24k: card.points,
+        savedAmount: pass.savedAmount,
+        workCritical: pass.workCritical,
+        aiValueLow: pass.aiValueLow,
+        aiValueHigh: pass.aiValueHigh,
+        question: q,
+      };
+      const res = await fetch("/api/lhui", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "teller_assist", context: ctx }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as {
+          source?: "gemini" | "local-fallback";
+          data?: { answer?: string };
+        };
+        setAssistAnswer(json.data?.answer ?? "");
+        setAssistSource(json.source ?? "local-fallback");
+      } else {
+        const local = runLhuiLocalFallback("teller_assist", ctx);
+        setAssistAnswer(local.answer ?? "");
+        setAssistSource("local-fallback");
+      }
+    } catch {
+      const local = runLhuiLocalFallback("teller_assist", {
+        locale,
+        itemName: pass.itemName,
+        principal: pass.principal,
+        monthlyRate: pass.monthlyRate,
+        renewals: pass.renewals,
+        daysLeft: pass.daysLeft,
+        points24k: card.points,
+        savedAmount: pass.savedAmount,
+        workCritical: pass.workCritical,
+        aiValueLow: pass.aiValueLow,
+        aiValueHigh: pass.aiValueHigh,
+        question: q,
+      });
+      setAssistAnswer(local.answer ?? "");
+      setAssistSource("local-fallback");
+    } finally {
+      setAssistLoading(false);
+    }
+  };
+
+  const discountPeso = calculatePointsDiscount(card.points);
+
+  return (
+    <div className="min-h-screen bg-[#F2F2F7] text-[#1C1C1E]">
+      {/* Clean Light-Mode iPadOS / macOS Toolbar */}
+      <header className="sticky top-0 z-20 border-b border-[#E5E5EA] bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1290px] flex-wrap items-center justify-between gap-3 px-6 py-3.5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#00338D] text-white">
+              <Building2 className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-bold tracking-tight text-[#1C1C1E]">
+                  eCebuana × Lhui — Branch Staff Console
+                </h1>
+                <span className="rounded-full bg-[#00338D]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#00338D]">
+                  Market! Market! BGC
+                </span>
+              </div>
+              <p className="text-xs text-[#636366]">
+                Counter 2 Active • Simulated Cebuana Core Sync (Demo)
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {/* Language Toggle for Reading Scripts Aloud */}
+            <div className="grid grid-cols-3 rounded-xl bg-[#F2F2F7] p-1 text-xs font-semibold">
+              {(
+                [
+                  { id: "tl", label: "Taglish" },
+                  { id: "ceb", label: "Bisaya" },
+                  { id: "en", label: "English" },
+                ] as const
+              ).map((lang) => (
+                <button
+                  key={lang.id}
+                  type="button"
+                  onClick={() => setLocale(lang.id)}
+                  className={`rounded-lg px-2.5 py-1 transition ${
+                    locale === lang.id
+                      ? "bg-white text-[#1C1C1E] shadow-xs"
+                      : "text-[#636366]"
+                  }`}
+                >
+                  {lang.label}
+                </button>
+              ))}
+            </div>
+
+            <Link
+              href={`/card/${card.cardId}?p=${card.points}&q=${card.queueNumber}`}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#00338D] px-3 py-2 text-xs font-semibold text-white active:opacity-85"
+            >
+              <Nfc className="h-3.5 w-3.5 text-[#F5B700]" />
+              <span>Preview NFC Card</span>
+            </Link>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-[#00338D] ring-1 ring-[#E5E5EA] hover:bg-[#F2F2F7]"
+            >
+              <Smartphone className="h-3.5 w-3.5" />
+              <span>Customer PWA</span>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-[1290px] space-y-6 px-6 py-6">
+        {statusBanner && (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#1D8A4E]/30 bg-[#1D8A4E]/10 px-4 py-3 text-sm font-medium text-[#1D8A4E]">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{statusBanner}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setStatusBanner(null)}
+              className="text-xs font-semibold underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* Branch Impact Dashboard: 4 Apple Health-Style KPI Cards */}
+        <section
+          aria-label="Branch Impact KPIs"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        >
+          <div className="ios-card p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#636366]">
+                Expected Visits (Demo)
+              </p>
+              <Users className="h-4 w-4 text-[#0052CC]" />
+            </div>
+            <p className="mt-2 text-3xl font-bold text-[#1C1C1E] tabular-nums">
+              24
+            </p>
+            <p className="mt-1 text-xs text-[#636366]">
+              Pre-registered Lhui Handoff Passes today
+            </p>
+          </div>
+
+          <div className="ios-card p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#636366]">
+                Tickets at Risk (Demo)
+              </p>
+              <AlertTriangle className="h-4 w-4 text-[#C97000]" />
+            </div>
+            <p className="mt-2 text-3xl font-bold text-[#C97000] tabular-nums">
+              11
+            </p>
+            <p className="mt-1 text-xs text-[#636366]">
+              2+ renewals or under 14 days to maturity
+            </p>
+          </div>
+
+          <div className="ios-card p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#636366]">
+                Expected Redeem vs Renew
+              </p>
+              <TrendingDown className="h-4 w-4 text-[#1D8A4E]" />
+            </div>
+            <p className="mt-2 text-3xl font-bold text-[#1D8A4E] tabular-nums">
+              68% <span className="text-lg font-medium text-[#8E8E93]">/ 32%</span>
+            </p>
+            <p className="mt-1 text-xs text-[#636366]">
+              Higher redemption rate via partial ipon (Demo)
+            </p>
+          </div>
+
+          <div className="ios-card p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#636366]">
+                Est. Staff Time Saved
+              </p>
+              <Clock className="h-4 w-4 text-[#00338D]" />
+            </div>
+            <p className="mt-2 text-3xl font-bold text-[#00338D] tabular-nums">
+              7.5 <span className="text-base font-medium text-[#636366]">min/cust</span>
+            </p>
+            <p className="mt-1 text-[11px] text-[#8E8E93]">
+              Assumption: 10 min manual fee breakdown − 2.5 min with Prep Card
+            </p>
+          </div>
+        </section>
+
+        {/* Main 2-Column Workspace */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Left 7 Columns: Pass Lookup + Customer Prep Card + Live NFC Controls */}
+          <div className="space-y-6 lg:col-span-7">
+            {/* Pass Lookup Bar */}
+            <section className="ios-card p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-[#1C1C1E]">
+                  Pass Lookup → Customer Prep Card
+                </h2>
+                <span className="text-xs text-[#8E8E93]">
+                  Enter or scan 6-char Handoff Code
+                </span>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  loadPass(lookupInput);
+                }}
+                className="mt-3 flex gap-2"
+              >
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8E8E93]" />
+                  <input
+                    type="text"
+                    value={lookupInput}
+                    onChange={(e) => setLookupInput(e.target.value.toUpperCase())}
+                    placeholder="LHUI-7K4M"
+                    className="w-full rounded-xl border border-[#E5E5EA] bg-[#F2F2F7] py-2.5 pl-10 pr-4 font-mono text-sm font-semibold text-[#1C1C1E] outline-none focus:border-[#00338D] focus:bg-white"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-[#00338D] px-5 py-2.5 text-sm font-semibold text-white active:opacity-90"
+                >
+                  Load Prep Card
+                </button>
+              </form>
+
+              {lookupError && (
+                <p className="mt-2 text-xs font-medium text-[#D70015]">
+                  {lookupError}
+                </p>
+              )}
+            </section>
+
+            {/* Customer Prep Card */}
+            <section className="ios-card p-6">
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E5E5EA] pb-4">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs font-bold text-[#00338D]">
+                      {pass.passCode}
+                    </span>
+                    <span className="rounded-full bg-[#F2F2F7] px-2.5 py-0.5 text-xs font-semibold text-[#1C1C1E] tabular-nums">
+                      Queue #{card.queueNumber}
+                    </span>
+                    {pass.workCritical && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#00338D]/10 px-2.5 py-0.5 text-xs font-semibold text-[#00338D]">
+                        <Briefcase className="h-3 w-3" />
+                        Work-Essential
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="mt-1.5 text-xl font-bold text-[#1C1C1E]">
+                    {pass.customerName}
+                  </h3>
+                  <p className="text-sm text-[#636366]">
+                    {pass.itemName} • Principal {formatPeso(pass.principal)} •{" "}
+                    {pass.renewals} renewals • {pass.daysLeft} days left
+                  </p>
+                </div>
+
+                {/* Risk Badge */}
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold uppercase ${
+                    risk.overallLevel === "red"
+                      ? "bg-[#FF3B30]/12 text-[#D70015]"
+                      : risk.overallLevel === "yellow"
+                        ? "bg-[#FF9500]/15 text-[#C97000]"
+                        : "bg-[#34C759]/15 text-[#1D8A4E]"
+                  }`}
+                >
+                  {risk.overallLevel === "red" ? (
+                    <ShieldAlert className="h-3.5 w-3.5" />
+                  ) : risk.overallLevel === "yellow" ? (
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                  ) : (
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                  )}
+                  Risk: {risk.overallLevel}
+                </span>
+              </div>
+
+              {/* Financial Breakdown Row */}
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-2xl bg-[#F2F2F7] p-3.5">
+                  <p className="text-[11px] font-medium text-[#636366]">
+                    Est. Redeem Today
+                  </p>
+                  <p className="mt-1 text-lg font-bold text-[#00338D] tabular-nums">
+                    {formatPeso(costs.redeemToday)}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#F2F2F7] p-3.5">
+                  <p className="text-[11px] font-medium text-[#636366]">
+                    Partial Ipon Saved
+                  </p>
+                  <p className="mt-1 text-lg font-bold text-[#1D8A4E] tabular-nums">
+                    {formatPeso(progress.savedAmount)} ({progress.fundedPct}%)
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#F2F2F7] p-3.5">
+                  <p className="text-[11px] font-medium text-[#636366]">
+                    Remaining Balance
+                  </p>
+                  <p className="mt-1 text-lg font-bold text-[#1C1C1E] tabular-nums">
+                    {formatPeso(progress.remainingAmount)}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#F5B700]/15 p-3.5">
+                  <p className="text-[11px] font-semibold text-[#8A6500]">
+                    24K Card ({card.cardId})
+                  </p>
+                  <p className="mt-1 text-lg font-bold text-[#1C1C1E] tabular-nums">
+                    {card.points} pts
+                  </p>
+                  <p className="text-[11px] font-medium text-[#1D8A4E] tabular-nums">
+                    −{formatPesoExact(discountPeso)} off (Demo)
+                  </p>
+                </div>
+              </div>
+
+              {/* Live Cross-Device NFC Actions */}
+              <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-[#E5E5EA] bg-[#FAFAFC] p-4">
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={handleAwardPoints}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#F5B700] px-4 py-3 text-sm font-bold text-[#1C1C1E] shadow-xs transition hover:brightness-95 active:scale-[0.99] disabled:opacity-60"
+                >
+                  <Award className="h-4 w-4" />
+                  <span>+50 Good-Payer Points</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={handleCallQueue}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#00338D] px-4 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-[#002466] active:scale-[0.99] disabled:opacity-60"
+                >
+                  <BellRing className="h-4 w-4" />
+                  <span>
+                    {card.queueStatus === "serving"
+                      ? `Now Serving ${card.queueNumber} — ${card.counterLabel ?? "Counter 2"}`
+                      : `Call ${card.queueNumber} (Now Serving — Counter 2)`}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={handleResetCard}
+                  title="Reset 24K card demo state"
+                  className="inline-flex items-center justify-center gap-1 rounded-xl bg-white px-3 py-3 text-xs font-semibold text-[#636366] ring-1 ring-[#E5E5EA] hover:bg-[#F2F2F7]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Reset</span>
+                </button>
+              </div>
+
+              {/* 3 Recommended Teller Talking Points */}
+              <div className="mt-5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <Sparkles className="h-4 w-4 text-[#0052CC]" />
+                    <h4 className="text-xs font-bold uppercase tracking-wide text-[#1C1C1E]">
+                      3 Recommended Teller Talking Points (Read Aloud)
+                    </h4>
+                  </div>
+                  <span className="rounded-full bg-[#F2F2F7] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#636366]">
+                    {talkingSource === "gemini" ? "Gemini 2.5" : "Local Engine"}
+                  </span>
+                </div>
+
+                <ol className="mt-3 space-y-2.5">
+                  {talkingPoints.map((point, idx) => (
+                    <li
+                      key={idx}
+                      className="flex gap-3 rounded-2xl bg-[#F2F2F7] p-3.5 text-sm leading-relaxed text-[#1C1C1E]"
+                    >
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#00338D] text-xs font-bold text-white tabular-nums">
+                        {idx + 1}
+                      </span>
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ol>
+
+                <p className="mt-3 text-[11px] text-[#8E8E93]">
+                  {costs.disclaimer}
+                </p>
+              </div>
+            </section>
+          </div>
+
+          {/* Right 5 Columns: Live Incoming Queue + Mock Inventory Trend + P1 Teller Assist */}
+          <div className="space-y-6 lg:col-span-5">
+            {/* Live Incoming Handoff Queue */}
+            <section className="ios-card overflow-hidden">
+              <div className="flex items-center justify-between border-b border-[#E5E5EA] px-5 py-4">
+                <h2 className="text-sm font-bold text-[#1C1C1E]">
+                  Live Incoming Handoff Queue
+                </h2>
+                <span className="rounded-full bg-[#1D8A4E]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#1D8A4E]">
+                  Live
+                </span>
+              </div>
+              <ul className="divide-y divide-[#E5E5EA]">
+                {BRANCH_INCOMING_QUEUE.map((row) => {
+                  const isActive = row.passCode === pass.passCode;
+                  const isServing =
+                    row.cardId === card.cardId && card.queueStatus === "serving";
+                  return (
+                    <li key={row.passCode}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLookupInput(row.passCode);
+                          if (row.passCode === MARITES_TICKET.passCode) {
+                            loadPass(row.passCode);
+                          }
+                        }}
+                        className={`flex w-full items-center justify-between px-5 py-3.5 text-left transition hover:bg-[#F2F2F7]/70 ${
+                          isActive ? "bg-[#00338D]/5" : ""
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-[#00338D] tabular-nums">
+                              {row.queueNumber}
+                            </span>
+                            <span className="text-sm font-semibold text-[#1C1C1E]">
+                              {row.customerName}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-[#636366]">
+                            {row.itemName} • {row.intent} • {row.slotTime}
+                          </p>
+                        </div>
+
+                        <div className="text-right">
+                          {isServing ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#1D8A4E]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#1D8A4E]">
+                              Counter 2
+                            </span>
+                          ) : (
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                                row.riskLevel === "red"
+                                  ? "bg-[#FF3B30]/12 text-[#D70015]"
+                                  : row.riskLevel === "yellow"
+                                    ? "bg-[#FF9500]/15 text-[#C97000]"
+                                    : "bg-[#34C759]/15 text-[#1D8A4E]"
+                              }`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  row.riskLevel === "red"
+                                    ? "bg-[#FF3B30]"
+                                    : row.riskLevel === "yellow"
+                                      ? "bg-[#FF9500]"
+                                      : "bg-[#34C759]"
+                                }`}
+                              />
+                              {row.riskLevel}
+                            </span>
+                          )}
+                          <p className="mt-1 font-mono text-[10px] text-[#8E8E93]">
+                            {row.passCode}
+                          </p>
+                        </div>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+
+            {/* Unredeemed Inventory Trend Bar Chart (Mock) */}
+            <section className="ios-card p-5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <BarChart3 className="h-4 w-4 text-[#00338D]" />
+                  <h2 className="text-sm font-bold text-[#1C1C1E]">
+                    Unredeemed Inventory Trend
+                  </h2>
+                </div>
+                <span className="rounded-full bg-[#F2F2F7] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#636366]">
+                  Mock Data
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-[#636366]">
+                Monthly % of matured tickets entering auction storage
+              </p>
+
+              <div className="mt-5 flex h-36 items-end justify-between gap-2 px-1">
+                {BRANCH_INVENTORY_TREND_MOCK.map((bar) => (
+                  <div
+                    key={bar.month}
+                    className="flex flex-1 flex-col items-center gap-1.5"
+                  >
+                    <span className="text-[11px] font-semibold text-[#1C1C1E] tabular-nums">
+                      {bar.unredeemedPct}%
+                    </span>
+                    <div className="flex h-24 w-full items-end rounded-xl bg-[#F2F2F7] p-1">
+                      <div
+                        className="w-full rounded-lg bg-[#00338D] transition-all"
+                        style={{ height: `${Math.min(100, bar.unredeemedPct * 2.5)}%` }}
+                      />
+                    </div>
+                    <span className="text-[11px] font-medium text-[#636366]">
+                      {bar.month}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* P1: Lhui Teller Assist Chat */}
+            <section className="ios-card p-5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <MessageSquare className="h-4 w-4 text-[#0052CC]" />
+                  <h2 className="text-sm font-bold text-[#1C1C1E]">
+                    Lhui Teller Assist
+                  </h2>
+                </div>
+                <span className="rounded-full bg-[#F2F2F7] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#636366]">
+                  {assistSource === "gemini" ? "Gemini 2.5" : "Local Engine"}
+                </span>
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {[
+                  "Bakit ganito kalaki ang babayaran niya?",
+                  "Paano ipaliwanag ang PD 114?",
+                ].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => handleAskTellerAssist(preset)}
+                    className="rounded-full bg-[#F2F2F7] px-2.5 py-1 text-[11px] font-medium text-[#00338D] hover:bg-[#E5E5EA]"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleAskTellerAssist();
+                }}
+                className="mt-3 flex gap-2"
+              >
+                <input
+                  type="text"
+                  value={staffQuestion}
+                  onChange={(e) => setStaffQuestion(e.target.value)}
+                  placeholder="Ask Lhui for a Taglish/Bisaya script..."
+                  className="flex-1 rounded-xl border border-[#E5E5EA] bg-[#F2F2F7] px-3.5 py-2 text-xs text-[#1C1C1E] outline-none focus:border-[#00338D] focus:bg-white"
+                />
+                <button
+                  type="submit"
+                  disabled={assistLoading}
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#0052CC] px-3.5 py-2 text-xs font-semibold text-white active:opacity-85 disabled:opacity-60"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  <span>Ask</span>
+                </button>
+              </form>
+
+              {assistAnswer && (
+                <div className="mt-3 rounded-2xl bg-[#00338D]/6 p-3.5 text-xs leading-relaxed text-[#1C1C1E]">
+                  {assistAnswer}
+                </div>
+              )}
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

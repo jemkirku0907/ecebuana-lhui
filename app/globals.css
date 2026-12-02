@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+:root {
+  --brand-royal: #00338D;
+  --brand-navy-deep: #001B47;
+  --brand-interactive: #0052CC;
+  --brand-gold: #F5B700;
+
+  --surface-canvas: #F2F2F7;
+  --surface-card: #FFFFFF;
+  --surface-divider: #E5E5EA;
+
+  --label-primary: #1C1C1E;
+  --label-secondary: #636366;
+  --label-tertiary: #8E8E93;
+
+  --status-safe: #1D8A4E;
+  --status-safe-bright: #34C759;
+  --status-caution: #C97000;
+  --status-caution-bright: #FF9500;
+  --status-danger: #D70015;
+  --status-danger-bright: #FF3B30;
+}
+
+html,
+body {
+  background-color: var(--surface-canvas);
+  color: var(--label-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.ios-card {
+  background: var(--surface-card);
+  border-radius: 22px;
+  border: 1px solid rgba(229, 229, 234, 0.9);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 8px 24px rgba(0, 27, 71, 0.03);
+}
+
+.wallet-card-24k {
+  background: linear-gradient(135deg, #00338D 0%, #002466 55%, #001B47 100%);
+  box-shadow: 0 18px 38px -12px rgba(0, 27, 71, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+@keyframes pin-shake {
+  0%, 100% { transform: translateX(0); }
+  15%, 45%, 75% { transform: translateX(-8px); }
+  30%, 60%, 90% { transform: translateX(8px); }
+}
+
+.animate-pin-shake {
+  animation: pin-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
