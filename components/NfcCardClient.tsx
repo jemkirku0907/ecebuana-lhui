@@ -18,6 +18,127 @@ interface NfcCardClientProps {
 
 const STORAGE_PREFIX = "lhui_nfc_card_";
 
+function Physical24kCard({
+  cardNumber,
+  holderName,
+  locked,
+}: {
+  cardNumber: string;
+  holderName: string;
+  locked: boolean;
+}) {
+  return (
+    <section
+      aria-label={locked ? "Locked 24K Card" : "Unlocked 24K Card"}
+      className="relative aspect-[1.586/1] w-full overflow-hidden rounded-[18px] bg-gradient-to-br from-[#06345C] via-[#042442] to-[#02172B] px-5 py-4 text-white shadow-[0_18px_36px_-10px_rgba(2,23,43,0.55)] ring-1 ring-white/10 select-none"
+    >
+      {/* Subtle metallic sheen */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_78%_28%,rgba(252,231,134,0.16),transparent_58%)]"
+      />
+
+      {/* Giant Metallic Gold "24k" Serif Emblem */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-1 top-2 font-serif text-[104px] font-bold leading-[0.86] tracking-[-0.04em] bg-gradient-to-b from-[#FFF1A8] via-[#E5B84B] to-[#AD7A18] bg-clip-text text-transparent drop-shadow-[0_3px_6px_rgba(0,0,0,0.4)]"
+      >
+        24k
+      </span>
+
+      <div className="relative z-10 flex h-full flex-col justify-between">
+        {/* Top-left brand mark */}
+        <div className="flex items-start justify-between">
+          <div className="leading-none">
+            <p className="font-serif text-[15px] font-bold tracking-[0.06em] text-white">
+              eLHUI
+            </p>
+            <p className="mt-0.5 text-[8px] font-bold tracking-[0.18em] text-[#E53E3E]">
+              PAWN TO IPON
+            </p>
+          </div>
+          {locked && (
+            <span className="rounded-full bg-black/35 px-2 py-0.5 text-[10px] font-semibold text-amber-200 backdrop-blur-xs">
+              Locked
+            </span>
+          )}
+        </div>
+
+        {/* Realistic Silver EMV Chip */}
+        <div className="my-auto flex items-center pt-1">
+          <svg
+            width="42"
+            height="32"
+            viewBox="0 0 42 32"
+            fill="none"
+            aria-hidden="true"
+            className="drop-shadow-xs"
+          >
+            <defs>
+              <linearGradient id="emvSilver" x1="0" y1="0" x2="42" y2="32">
+                <stop offset="0%" stopColor="#F1F5F9" />
+                <stop offset="50%" stopColor="#CBD5E1" />
+                <stop offset="100%" stopColor="#94A3B8" />
+              </linearGradient>
+            </defs>
+            <rect
+              x="0.5"
+              y="0.5"
+              width="41"
+              height="31"
+              rx="6"
+              fill="url(#emvSilver)"
+              stroke="#64748B"
+              strokeWidth="1"
+            />
+            <path
+              d="M14 1v30M28 1v30M1 11h13M28 11h13M1 21h13M28 21h13M14 16h14"
+              stroke="#64748B"
+              strokeWidth="1"
+            />
+          </svg>
+        </div>
+
+        {/* Embossed Card Number + Valid Thru + NFC Corner Mark */}
+        <div>
+          <p className="font-mono text-[15px] font-bold tracking-[0.1em] text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] tabular-nums">
+            {cardNumber}
+          </p>
+
+          <div className="mt-2 flex items-end justify-between">
+            <p className="truncate pr-2 text-[10px] font-medium uppercase tracking-wider text-slate-300">
+              {holderName}
+            </p>
+
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-1 leading-none">
+                <span className="text-[7px] font-semibold uppercase leading-[1.1] text-slate-300">
+                  VALID
+                  <br />
+                  THRU
+                </span>
+                <span className="font-mono text-[12px] font-bold text-white tabular-nums">
+                  09/30
+                </span>
+              </div>
+
+              {/* Tricolor eLhui NFC corner badge */}
+              <div className="flex h-[24px] items-center overflow-hidden rounded-[5px] border border-white/70 bg-white/10 text-[9px] font-extrabold italic tracking-tight text-white shadow-xs">
+                <span className="flex h-full items-center bg-[#D92D20] px-1.5">
+                  24K
+                </span>
+                <span className="flex h-full items-center bg-[#0B63B2] px-1.5">
+                  NFC
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function NfcCardClient({ cardId }: NfcCardClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -220,32 +341,14 @@ export function NfcCardClient({ cardId }: NfcCardClientProps) {
           {statusText}
         </div>
 
-        {/* Masked 24K Card */}
-        <section
-          aria-label="Masked 24K Card"
-          className="ecebuana-hero-card mt-4 flex h-[184px] w-full flex-col justify-between rounded-[22px] px-6 py-5 text-white"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[16px] font-bold text-white">
-              eLhui 24K Card
-            </span>
-            <span className="text-[12px] font-semibold text-[#C5E1FA]">
-              Locked
-            </span>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <span className="h-[26px] w-[36px] rounded-[6px] bg-[#F5B700]" />
-            <span className="text-[18px] font-semibold tracking-[2.5px] text-white tabular-nums">
-              ••••  ••••  {card.cardId.slice(-4)}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between text-[12px] text-[#C5E1FA]">
-            <span>Ilagay ang PIN para makita ang points</span>
-            <span className="font-semibold text-[#F5B700]">Demo</span>
-          </div>
-        </section>
+        {/* Physical 24K NFC Card (Locked) */}
+        <div className="mt-4 w-full">
+          <Physical24kCard
+            cardNumber={`629115 •••••••• ${card.cardId.slice(-4)}`}
+            holderName="Ilagay ang PIN para makita ang points"
+            locked={true}
+          />
+        </div>
 
         {/* PIN Header & Dots */}
         <div className="mt-6 text-center">
@@ -367,29 +470,28 @@ export function NfcCardClient({ cardId }: NfcCardClientProps) {
           </div>
         )}
 
-        {/* Unlocked 24K Card */}
-        <section className="ecebuana-hero-card flex min-h-[188px] flex-col justify-between rounded-[22px] px-5 py-5 text-white">
+        {/* Physical 24K NFC Card (Unlocked) */}
+        <Physical24kCard
+          cardNumber={`629115 062020015${card.cardId.slice(-4)}`}
+          holderName={`${card.holderName} (Demo)`}
+          locked={false}
+        />
+
+        {/* Points Summary Strip */}
+        <section className="rounded-[22px] bg-white px-5 py-4 shadow-xs">
           <div className="flex items-center justify-between">
-            <p className="text-[13px] font-medium text-[#C5E1FA]">
-              {card.holderName} (Demo)
+            <p className="text-[12px] font-semibold text-[#636366]">
+              Available 24K Points (Demo)
             </p>
-            <span className="rounded-full bg-[#F5B700] px-2.5 py-0.5 text-[11px] font-bold text-[#1C1C1E]">
+            <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-bold text-[#92400E]">
               Good Payer
             </span>
           </div>
-
-          <div className="my-2">
-            <p className="text-[13px] text-[#C5E1FA]">Available Points (Demo)</p>
-            <p className="text-[36px] font-bold leading-tight text-white tabular-nums">
-              {card.points.toLocaleString("en-PH")} pts
-            </p>
-            <p className="text-[13px] font-semibold text-[#F5B700] tabular-nums">
-              Puwedeng ibawas sa interest: {formatPesoExact(discountPeso)} (estimate)
-            </p>
-          </div>
-
-          <p className="text-[12px] text-[#C5E1FA]">
-            Sample card number: {card.maskedNumber}
+          <p className="mt-1 text-[32px] font-bold leading-tight text-[#042442] tabular-nums">
+            {card.points.toLocaleString("en-PH")} pts
+          </p>
+          <p className="mt-0.5 text-[13px] font-semibold text-[#1D8A4E] tabular-nums">
+            Puwedeng ibawas sa interest: {formatPesoExact(discountPeso)} (estimate)
           </p>
         </section>
 
