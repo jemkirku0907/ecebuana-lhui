@@ -477,14 +477,18 @@ function LhuiChatDockInner() {
   return (
     <>
       {!open && (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="fixed bottom-20 right-4 z-40 inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[#003876] px-4 text-sm font-bold text-white shadow-lg transition hover:bg-[#0B5ED7]"
-        >
-          <MessageCircle className="h-4 w-4" />
-          <span>Tanungin si Lhui</span>
-        </button>
+        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-40">
+          <div className="mx-auto flex w-full max-w-[390px] justify-end px-4">
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="pointer-events-auto inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[#003876] px-4 text-sm font-bold text-white shadow-lg transition hover:bg-[#0B5ED7]"
+            >
+              <MessageCircle className="h-4 w-4" />
+              <span>Tanungin si Lhui</span>
+            </button>
+          </div>
+        </div>
       )}
 
       {open && (
