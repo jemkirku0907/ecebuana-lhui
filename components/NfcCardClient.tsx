@@ -23,6 +23,7 @@ import {
   type CardState,
 } from "@/lib/demoData";
 import { calculatePointsDiscount, formatPesoExact } from "@/lib/cost";
+import { apiUrl } from "@/lib/basePath";
 
 interface NfcCardClientProps {
   cardId: string;
@@ -83,7 +84,7 @@ export function NfcCardClient({ cardId }: NfcCardClientProps) {
 
     setSyncing(true);
     try {
-      const res = await fetch(`/api/card/${encodeURIComponent(cardId)}`, {
+      const res = await fetch(apiUrl(`/api/card/${encodeURIComponent(cardId)}`), {
         cache: "no-store",
       });
       if (!res.ok) throw new Error("Offline");

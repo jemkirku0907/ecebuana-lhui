@@ -42,6 +42,7 @@ import {
 import { buildIponPlans, calculateFundingProgress } from "@/lib/plan";
 import { evaluateDebtTrapRisk } from "@/lib/risk";
 import { runLhuiLocalFallback } from "@/lib/lhuiFallback";
+import { apiUrl } from "@/lib/basePath";
 
 export function BranchConsoleClient() {
   const searchParams = useSearchParams();
@@ -71,7 +72,7 @@ export function BranchConsoleClient() {
     if (!clean) return;
     setLookupError(null);
     try {
-      const res = await fetch(`/api/pass/${encodeURIComponent(clean)}`, {
+      const res = await fetch(apiUrl(`/api/pass/${encodeURIComponent(clean)}`), {
         cache: "no-store",
       });
       if (!res.ok) {
@@ -161,7 +162,7 @@ export function BranchConsoleClient() {
     setTalkingPoints(local.talkingPoints ?? []);
 
     let cancelled = false;
-    fetch("/api/lhui", {
+    fetch(apiUrl("/api/lhui"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "talking_points", context: ctx }),
@@ -189,7 +190,7 @@ export function BranchConsoleClient() {
   const handleAwardPoints = async () => {
     setBusyAction("points");
     try {
-      const res = await fetch(`/api/card/${encodeURIComponent(card.cardId)}`, {
+      const res = await fetch(apiUrl(`/api/card/${encodeURIComponent(card.cardId)}`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -213,7 +214,7 @@ export function BranchConsoleClient() {
   const handleCallQueue = async () => {
     setBusyAction("queue");
     try {
-      const res = await fetch(`/api/card/${encodeURIComponent(card.cardId)}`, {
+      const res = await fetch(apiUrl(`/api/card/${encodeURIComponent(card.cardId)}`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -236,7 +237,7 @@ export function BranchConsoleClient() {
   const handleResetCard = async () => {
     setBusyAction("reset");
     try {
-      const res = await fetch(`/api/card/${encodeURIComponent(card.cardId)}`, {
+      const res = await fetch(apiUrl(`/api/card/${encodeURIComponent(card.cardId)}`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "reset" }),
@@ -271,7 +272,7 @@ export function BranchConsoleClient() {
         aiValueHigh: pass.aiValueHigh,
         question: q,
       };
-      const res = await fetch("/api/lhui", {
+      const res = await fetch(apiUrl("/api/lhui"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "teller_assist", context: ctx }),

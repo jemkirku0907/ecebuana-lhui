@@ -40,6 +40,7 @@ import {
 import { evaluateDebtTrapRisk } from "@/lib/risk";
 import { getDictionary, interpolate } from "@/lib/i18n";
 import { runLhuiLocalFallback } from "@/lib/lhuiFallback";
+import { apiUrl } from "@/lib/basePath";
 
 type SmsTab = "3d" | "1d" | "due";
 type DepositChannel = "GCash" | "Maya" | "eCebuana";
@@ -75,7 +76,7 @@ export function CustomerPwaClient() {
   // Sync live 24K points from /api/card/24K-8841
   const syncCardPoints = useCallback(async () => {
     try {
-      const res = await fetch(`/api/card/${encodeURIComponent(ticket.cardId)}`, {
+      const res = await fetch(apiUrl(`/api/card/${encodeURIComponent(ticket.cardId)}`), {
         cache: "no-store",
       });
       if (!res.ok) return;
@@ -178,7 +179,7 @@ export function CustomerPwaClient() {
     setAiRationale(localDefault.valueRange?.rationale ?? "");
 
     let cancelled = false;
-    fetch("/api/lhui", {
+    fetch(apiUrl("/api/lhui"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -233,7 +234,7 @@ export function CustomerPwaClient() {
   // Persist pass updates to /api/pass/LHUI-7K4M so /branch stays live
   const syncPassToServer = useCallback(async (updated: PawnTicketDemo) => {
     try {
-      await fetch(`/api/pass/${encodeURIComponent(updated.passCode)}`, {
+      await fetch(apiUrl(`/api/pass/${encodeURIComponent(updated.passCode)}`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updated),
@@ -260,12 +261,12 @@ export function CustomerPwaClient() {
     setLastDepositNote(null);
     try {
       await Promise.all([
-        fetch(`/api/pass/${encodeURIComponent(MARITES_TICKET.passCode)}`, {
+        fetch(apiUrl(`/api/pass/${encodeURIComponent(MARITES_TICKET.passCode)}`), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ reset: true }),
         }),
-        fetch(`/api/card/${encodeURIComponent(MARITES_TICKET.cardId)}`, {
+        fetch(apiUrl(`/api/card/${encodeURIComponent(MARITES_TICKET.cardId)}`), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "reset" }),
