@@ -44,6 +44,13 @@ const nextConfig: NextConfig = {
                 { key: "X-Frame-Options", value: "DENY" },
               ],
             },
+            {
+              source: "/api/(.*)",
+              headers: [
+                { key: "Cache-Control", value: "no-store, max-age=0" },
+                { key: "Vary", value: "Origin" },
+              ],
+            },
           ];
         },
       }),

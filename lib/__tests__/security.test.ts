@@ -1,5 +1,7 @@
+import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  CLOUDFLARE_TEST_SECRET_KEY,
   checkRateLimit,
   resetRateLimitsForTest,
   signSessionToken,
@@ -16,6 +18,15 @@ describe("lib/security.ts — Turnstile cookie & rate limiter", () => {
     expect(verifySessionToken(token, "turnstile")).toBe(true);
     expect(verifySessionToken(token, "staff")).toBe(false);
     expect(verifySessionToken(`${token}tampered`, "turnstile")).toBe(false);
+  });
+
+  it("rejects cookies forged with the public Cloudflare test secret", () => {
+    const exp = Math.floor(Date.now() / 1000) + 900;
+    const payload = `staff.${exp}`;
+    const forgedSig = createHmac("sha256", CLOUDFLARE_TEST_SECRET_KEY)
+      .update(payload)
+      .digest("hex");
+    expect(verifySessionToken(`${payload}.${forgedSig}`, "staff")).toBe(false);
   });
 
   it("allows 20 requests per minute and blocks the 21st request (429)", () => {

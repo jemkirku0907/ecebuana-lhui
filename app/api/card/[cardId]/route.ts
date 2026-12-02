@@ -5,8 +5,11 @@ import { INITIAL_CARD_STATE } from "@/lib/demoData";
 import {
   checkRateLimit,
   getClientIp,
+  hasValidStaffCookie,
   rateLimitExceededResponse,
 } from "@/lib/security";
+
+const ALLOWED_CARD_IDS = new Set(["24K-8841", "24K-3319", "24K-7102"]);
 
 const CardActionSchema = z
   .object({
@@ -26,6 +29,9 @@ export async function GET(
   if (!rl.allowed) return rateLimitExceededResponse(rl.retryAfterSec);
 
   const { cardId } = await context.params;
+  if (!ALLOWED_CARD_IDS.has(cardId)) {
+    return NextResponse.json({ error: "Card not found" }, { status: 404 });
+  }
   const card = await getCardState(cardId);
   return NextResponse.json({ card });
 }
@@ -38,7 +44,21 @@ export async function POST(
   const rl = checkRateLimit(ip, "card-write", 20, 60_000);
   if (!rl.allowed) return rateLimitExceededResponse(rl.retryAfterSec);
 
+  // Staff-only actions (award_points, call_queue, reset) require a signed staff session cookie.
+  if (!hasValidStaffCookie(request)) {
+    return NextResponse.json(
+      {
+        error: "Staff authentication required to modify card points or queue.",
+        code: "STAFF_AUTH_REQUIRED",
+      },
+      { status: 401 }
+    );
+  }
+
   const { cardId } = await context.params;
+  if (!ALLOWED_CARD_IDS.has(cardId)) {
+    return NextResponse.json({ error: "Card not found" }, { status: 404 });
+  }
   const current = await getCardState(cardId);
 
   let rawBody: unknown;

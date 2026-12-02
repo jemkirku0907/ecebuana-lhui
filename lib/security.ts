@@ -1,20 +1,34 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 
 export const TURNSTILE_COOKIE_NAME = "lhui_ts_verified";
 export const STAFF_COOKIE_NAME = "lhui_staff_session";
 const COOKIE_TTL_SECONDS = 15 * 60; // 15 minutes
 
-// Cloudflare published always-passes test secret for local dev/demo
+// Cloudflare published always-passes test secret for local dev/demo siteverify ONLY
 export const CLOUDFLARE_TEST_SECRET_KEY =
   "1x0000000000000000000000000000000AA";
 
+declare global {
+  var __LHUI_EPHEMERAL_SIGNING_SECRET__: string | undefined;
+}
+
 function getSigningSecret(): string {
-  return (
-    process.env.TURNSTILE_COOKIE_SECRET ||
-    process.env.TURNSTILE_SECRET_KEY ||
-    CLOUDFLARE_TEST_SECRET_KEY
-  );
+  const cookieSecret = process.env.TURNSTILE_COOKIE_SECRET?.trim();
+  if (cookieSecret && cookieSecret !== "change-me-in-production") {
+    return cookieSecret;
+  }
+
+  const turnstileSecret = process.env.TURNSTILE_SECRET_KEY?.trim();
+  if (turnstileSecret && turnstileSecret !== CLOUDFLARE_TEST_SECRET_KEY) {
+    return turnstileSecret;
+  }
+
+  // Never fall back to a publicly known test key for HMAC cookie signing.
+  if (!globalThis.__LHUI_EPHEMERAL_SIGNING_SECRET__) {
+    globalThis.__LHUI_EPHEMERAL_SIGNING_SECRET__ = randomBytes(32).toString("hex");
+  }
+  return globalThis.__LHUI_EPHEMERAL_SIGNING_SECRET__;
 }
 
 export function isTurnstileBypassed(): boolean {

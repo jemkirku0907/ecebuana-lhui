@@ -27,7 +27,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const ip = getClientIp(request);
-  const rl = checkRateLimit(ip, "staff-login", 20, 60_000);
+  const rl = checkRateLimit(ip, "staff-login", 5, 60_000);
   if (!rl.allowed) {
     return rateLimitExceededResponse(rl.retryAfterSec);
   }
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   const expectedPin = process.env.STAFF_PIN?.trim() || "2424";
   if (parsed.data.pin !== expectedPin) {
     return NextResponse.json(
-      { error: "Maling Staff PIN. Demo PIN: 2424" },
+      { error: "Maling Staff PIN. Subukan ulit." },
       { status: 401 }
     );
   }
