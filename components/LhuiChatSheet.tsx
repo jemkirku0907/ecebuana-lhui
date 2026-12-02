@@ -77,6 +77,65 @@ interface PendingImage {
 
 const MAX_MESSAGES = 20;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const CHAT_STORAGE_PREFIX = "lhui.chat.";
+
+// In-memory session cache so closing the sheet or switching routes never loses messages
+// (including uploaded image previews), backed by sessionStorage for full reloads.
+const memoryChatCache: Record<"customer" | "staff", ChatMessage[]> = {
+  customer: [],
+  staff: [],
+};
+
+function readStoredMessages(mode: "customer" | "staff"): ChatMessage[] {
+  if (memoryChatCache[mode].length > 0) {
+    return memoryChatCache[mode];
+  }
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = sessionStorage.getItem(`${CHAT_STORAGE_PREFIX}${mode}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      const valid = parsed.slice(-MAX_MESSAGES) as ChatMessage[];
+      memoryChatCache[mode] = valid;
+      return valid;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return [];
+}
+
+function writeStoredMessages(
+  mode: "customer" | "staff",
+  messages: ChatMessage[]
+) {
+  const trimmed = messages.slice(-MAX_MESSAGES);
+  memoryChatCache[mode] = trimmed;
+  if (typeof window === "undefined") return;
+  const key = `${CHAT_STORAGE_PREFIX}${mode}`;
+  try {
+    sessionStorage.setItem(key, JSON.stringify(trimmed));
+  } catch {
+    // Fallback without base64 image previews if sessionStorage quota is exceeded
+    try {
+      const compact = trimmed.map(({ imagePreview: _img, ...rest }) => rest);
+      sessionStorage.setItem(key, JSON.stringify(compact));
+    } catch {
+      // Ignore
+    }
+  }
+}
+
+function clearStoredMessages(mode: "customer" | "staff") {
+  memoryChatCache[mode] = [];
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem(`${CHAT_STORAGE_PREFIX}${mode}`);
+  } catch {
+    // Ignore
+  }
+}
 
 interface LhuiChatPanelProps {
   mode?: "customer" | "staff";
@@ -97,7 +156,9 @@ export function LhuiChatPanel({
   const { lang, voiceEnabled, speechSupported, selectedBranchId } =
     usePreferences();
 
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() =>
+    readStoredMessages(mode)
+  );
   const [input, setInput] = useState("");
   const [pendingImage, setPendingImage] = useState<PendingImage | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -123,9 +184,18 @@ export function LhuiChatPanel({
     }
   }, [pathname, searchParams]);
 
+  // Persist chat history across route changes and sheet close/reopen
+  useEffect(() => {
+    writeStoredMessages(mode, messages);
+  }, [mode, messages]);
+
   // Clear session history on Reset Demo event
   useEffect(() => {
-    const onReset = () => setMessages([]);
+    const onReset = () => {
+      clearStoredMessages("customer");
+      clearStoredMessages("staff");
+      setMessages([]);
+    };
     window.addEventListener("lhui:reset", onReset);
     return () => window.removeEventListener("lhui:reset", onReset);
   }, []);
