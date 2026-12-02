@@ -1,6 +1,10 @@
 import { Suspense } from "react";
 import { NfcCardClient } from "@/components/NfcCardClient";
 
+export function generateStaticParams() {
+  return [{ cardId: "24K-8841" }];
+}
+
 export default async function CardPage({
   params,
 }: {

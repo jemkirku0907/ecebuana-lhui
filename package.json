@@ -6,6 +6,7 @@
     "dev": "next dev",
     "dev:kiro": "NEXT_PUBLIC_BASE_PATH=/absproxy/3000 next dev",
     "build": "next build",
+    "build:aws": "node scripts/build-aws-static.mjs",
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",

@@ -187,6 +187,18 @@ export function BranchConsoleClient() {
     };
   }, [locale, pass, card.points]);
 
+  const persistCardLocal = (updated: CardState) => {
+    setCard(updated);
+    try {
+      localStorage.setItem(
+        `lhui_nfc_card_${updated.cardId}`,
+        JSON.stringify(updated)
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
   const handleAwardPoints = async () => {
     setBusyAction("points");
     try {
@@ -201,11 +213,33 @@ export function BranchConsoleClient() {
       });
       if (res.ok) {
         const json = (await res.json()) as { card: CardState };
-        setCard(json.card);
+        persistCardLocal(json.card);
         setStatusBanner(
           `Synced +50 Good-Payer Points to ${json.card.cardId} (Now ${json.card.points} pts = ${formatPesoExact(calculatePointsDiscount(json.card.points))} off). Tap NFC card to see live update.`
         );
+        return;
       }
+      throw new Error("Static mode");
+    } catch {
+      const updated: CardState = {
+        ...card,
+        points: card.points + 50,
+        lastSyncedAt: new Date().toISOString(),
+        recentActivity: [
+          {
+            id: `act-${Date.now()}`,
+            title: "Teller Awarded Good-Payer Bonus (+50 pts • Demo)",
+            date: "Today",
+            pointsDelta: 50,
+            type: "earn",
+          },
+          ...card.recentActivity.slice(0, 5),
+        ],
+      };
+      persistCardLocal(updated);
+      setStatusBanner(
+        `Awarded +50 Good-Payer Points to ${updated.cardId} (Now ${updated.points} pts = ${formatPesoExact(calculatePointsDiscount(updated.points))} off).`
+      );
     } finally {
       setBusyAction(null);
     }
@@ -224,11 +258,25 @@ export function BranchConsoleClient() {
       });
       if (res.ok) {
         const json = (await res.json()) as { card: CardState };
-        setCard(json.card);
+        persistCardLocal(json.card);
         setStatusBanner(
           `Called Queue #${json.card.queueNumber} — Now Serving at Counter 2. Customer NFC card updated live.`
         );
+        return;
       }
+      throw new Error("Static mode");
+    } catch {
+      const updated: CardState = {
+        ...card,
+        queueStatus: "serving",
+        counterLabel: "Counter 2",
+        estimatedWaitMins: 0,
+        lastSyncedAt: new Date().toISOString(),
+      };
+      persistCardLocal(updated);
+      setStatusBanner(
+        `Called Queue #${updated.queueNumber} — Now Serving at Counter 2.`
+      );
     } finally {
       setBusyAction(null);
     }
@@ -244,9 +292,19 @@ export function BranchConsoleClient() {
       });
       if (res.ok) {
         const json = (await res.json()) as { card: CardState };
-        setCard(json.card);
+        persistCardLocal(json.card);
         setStatusBanner("Card 24K-8841 reset to 420 pts and Queue Q-014 (waiting).");
+        return;
       }
+      throw new Error("Static mode");
+    } catch {
+      const resetCard: CardState = {
+        ...INITIAL_CARD_STATE,
+        cardId: card.cardId,
+        lastSyncedAt: new Date().toISOString(),
+      };
+      persistCardLocal(resetCard);
+      setStatusBanner("Card 24K-8841 reset to 420 pts and Queue Q-014 (waiting).");
     } finally {
       setBusyAction(null);
     }
